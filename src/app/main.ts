@@ -51,6 +51,7 @@ const state = {
   prompt: null as Prompt,
   message: '',
   search: null as { term: string; article: number } | null,
+  hoverRow: -1, // index line under the mouse (SPEC 12.4)
 };
 
 let pageCache: { key: string; bitmap: PageBitmap } | null = null;
@@ -198,10 +199,11 @@ function draw(): void {
   const pages = pageCount(art);
   if (state.page >= pages) state.page = Math.max(0, pages - 1);
   const picture = pictureFor(art, state.page);
+  const page = picture ? undefined : withHighlight(pageBitmap(art));
   const rgba = composeScreen({
     h1: L.assets.h1,
     h2: L.assets.h2,
-    page: picture ? undefined : pageBitmap(art),
+    page,
     picture,
     palette: pagePalette(art),
     flashOn: state.flashOn,
@@ -213,6 +215,20 @@ function draw(): void {
     statusRight: `Page ${pad(state.page + 1, 2)} of ${pad(pages, 2)}`,
   });
   ctx.putImageData(new ImageData(rgba, SCREEN_WIDTH, SCREEN_HEIGHT), 0, 0);
+}
+
+/**
+ * Index line highlight (0x39AE–0x3AE2): on the index, the linked line under
+ * the mouse has bitplane 0 inverted across the full width, for 9 rows
+ * starting one row above the text.
+ */
+function withHighlight(bm: PageBitmap): PageBitmap {
+  const r = state.hoverRow;
+  if (state.current >= 0 || r < 0 || !(bm.links[r]! > 0)) return bm;
+  const plane0 = bm.planes[0].slice();
+  const top = 3 + 9 * r - 1;
+  for (let y = top; y < top + 9; y++) for (let x = 0; x < 80; x++) plane0[y * 80 + x] = plane0[y * 80 + x]! ^ 0xff;
+  return { ...bm, planes: [plane0, bm.planes[1], bm.planes[2]] };
 }
 
 function drawIntro(): void {
@@ -455,6 +471,14 @@ canvas.addEventListener('pointerdown', (e) => {
   }
   click(toMouse(e), e.button === 2);
 });
+canvas.addEventListener('pointermove', (e) => {
+  if (state.mode !== 'viewer' || state.current >= 0 || e.pointerType === 'touch') return;
+  const m = toMouse(e);
+  const row = m.y >= 56 && m.y <= 260 ? Math.floor((m.y - 3 - 0x38) / 9) : -1;
+  const next = row >= 0 && row < 22 ? row : -1;
+  if (next !== state.hoverRow) { state.hoverRow = next; draw(); }
+});
+canvas.addEventListener('pointerleave', () => { if (state.hoverRow >= 0) { state.hoverRow = -1; draw(); } });
 canvas.addEventListener('pointerup', (e) => {
   if (e.pointerType !== 'touch') return;
   window.clearTimeout(pressTimer);

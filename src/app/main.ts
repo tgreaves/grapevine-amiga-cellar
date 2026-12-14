@@ -3,16 +3,17 @@
  * each issue's own data (SPEC 12, 13.6). Deviations are logged in
  * DEVIATIONS.md.
  */
-import { GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
+import { GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
 import { viewerAssets, type RequesterName, type ViewerAssets } from '../exe/viewer.js';
 import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../render/requester.js';
 import { pageStarts, renderPage, type PageBitmap } from '../render/page.js';
-import { composeScreen, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PicturePage } from '../render/screen.js';
+import { composeScreen, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
 
-const ISSUES: Record<string, { profile: IssueProfile; files: string[] }> = {
-  '20': { profile: GRAPEVINE_20, files: ['adf/grapevine20-1.adf', 'adf/grapevine20-2.adf'] },
-  '21': { profile: GRAPEVINE_21, files: ['adf/grapevine21-1.adf', 'adf/grapevine21-2.adf'] },
+const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad: PadLayout }> = {
+  '19': { profile: GRAPEVINE_19, files: ['adf/grapevine19-1.adf', 'adf/grapevine19-2.adf', 'adf/grapevine19-3.adf'], pad: PAD_GV19 },
+  '20': { profile: GRAPEVINE_20, files: ['adf/grapevine20-1.adf', 'adf/grapevine20-2.adf'], pad: PAD_GV21 },
+  '21': { profile: GRAPEVINE_21, files: ['adf/grapevine21-1.adf', 'adf/grapevine21-2.adf'], pad: PAD_GV21 },
 };
 const FLASH_MS = 41 * 20; // 41 PAL frames per flash state (SPEC 7.4)
 const LONG_PRESS_MS = 500;
@@ -244,7 +245,7 @@ function draw(): void {
     colourOff: state.colourOff,
     panel: state.panel,
     panels: L.assets.panels,
-    panelPalette: L.assets.panelPalette, pad: padState(),
+    panelPalette: L.assets.panelPalette, pad: padState(), padLayout: ISSUES[L.key]!.pad,
     statusLeft: statusLeft(),
     statusRight: `Page ${pad(state.page + 1, 2)} of ${pad(pages, 2)}`,
   });
@@ -257,12 +258,15 @@ function draw(): void {
  * starting one row above the text.
  */
 /** Which pad arrows are lit (0x3B88): page back/forward possible; article up/down possible. */
-function padState(): { left: boolean; right: boolean; up: boolean; down: boolean } {
+function padState(): { left: boolean; right: boolean; top: boolean; bottom: boolean } {
   const L = state.loaded!;
   const art = state.mode === 'viewer' ? currentArticle() : null;
   const last = art ? pageCount(art) - 1 : 0;
   const n = state.selecting ?? state.current;
-  return { left: state.page > 0, right: state.page < last, up: n >= 0, down: n < L.articles.length - 1 };
+  const previous = n >= 0;
+  const next = n < L.articles.length - 1;
+  const topNext = ISSUES[L.key]!.pad.top_moves === 'next';
+  return { left: state.page > 0, right: state.page < last, top: topNext ? next : previous, bottom: topNext ? previous : next };
 }
 
 function withHighlight(bm: PageBitmap): PageBitmap {
@@ -283,7 +287,7 @@ function drawRequester(): void {
   const pages = art ? pageCount(art) : 1;
   const rgba = composeScreen({
     h1: L.assets.h1, h2: L.assets.h2, requester: reqView, palette: REQUESTER_PALETTE,
-    flashOn: true, colourOff: false, panel: state.panel, panels: L.assets.panels, panelPalette: L.assets.panelPalette, pad: padState(),
+    flashOn: true, colourOff: false, panel: state.panel, panels: L.assets.panels, panelPalette: L.assets.panelPalette, pad: padState(), padLayout: ISSUES[L.key]!.pad,
     statusLeft: statusLeft(), statusRight: `Page ${pad(state.page + 1, 2)} of ${pad(pages, 2)}`,
   });
   ctx.putImageData(new ImageData(rgba, SCREEN_WIDTH, SCREEN_HEIGHT), 0, 0);
@@ -653,8 +657,9 @@ function click(m: { x: number; y: number }, right: boolean): void {
   // Article pad.
   if (inBox(m, 284, 293, 276, 284)) return turn(-1, right);
   if (inBox(m, 305, 314, 276, 284)) return turn(1, right);
-  if (inBox(m, 295, 304, 267, 274)) return choose(-1, right);
-  if (inBox(m, 295, 304, 286, 293)) return choose(1, right);
+  const topStep = ISSUES[state.loaded.key]!.pad.top_moves === 'next' ? 1 : -1;
+  if (inBox(m, 295, 304, 267, 274)) return choose(topStep, right);
+  if (inBox(m, 295, 304, 286, 293)) return choose(-topStep, right);
   if (inBox(m, 295, 303, 277, 284)) return loadSelected();
   // Panel buttons.
   const b = BUTTONS.findIndex(([x0, x1]) => inBox(m, x0, x1, 267, 293));
@@ -745,4 +750,5 @@ function fromLatin1(s: string): Uint8Array {
   return b;
 }
 
-void openIssue(new URLSearchParams(location.search).get('issue') === '20' ? '20' : '21');
+const requested = new URLSearchParams(location.search).get('issue') ?? '';
+void openIssue(requested in ISSUES ? requested : '21');

@@ -110,6 +110,16 @@ Other files on issue 20 [V]:
 - `Files/` holds reader extras: `Frontier.Save.lha` and `arexxexamps.lha` on disk 1, and AdItor and its doc on disk 2
 - `\xAD\xADIndexData\xAD\xAD` (18,970 bytes, disk 1) is a byte-identical copy of section 2, entry 62 (*Foibles and Fallacies of Science*). It is presumably a leftover working file [I]. A reader MUST ignore it
 
+### 3.4 Issue 19 [V, C]
+
+Added 2026-12-14 from the Internet Archive item `grapevine-19` (MD5s verified against the item's metadata). Release date 12-04-94 (PD notice).
+
+- 3 disks (`GV19a`–`GV19c`), 3 sections (82, 171 and 127 articles), all `GART` containers; 33 older-variant and 10 picture articles. 52 clips; modules "super-sonic", "expressions", "the time of love"; screens as issue 21 (two 640 × 256 × 4, one 320 × 256 × 5)
+- **No `GrapevineHeaders` file.** Titles come from each articles file's own table; the index screen is the viewer's embedded index. A reader MUST treat the headers file as optional
+- The viewer `Gv19` is crunched with the same decruncher as `GV20` (11.4), but is an earlier build: its code hunk is 0x1F7F longwords (0x1FC3 in 20/21) and hunks 2–3 are larger. Glyph tables in hunk 2 are at the same offsets; the embedded index is at hunk 2 + 0x1056A (0x33AE bytes); requesters and the tile sheet are elsewhere in hunk 3
+- **Article pad differs (0x3AA4):** the side arrows are drawn one panel row lower (0x253, 0x256; bottom at 0x3E5), and the top square moves to the **next** article, the bottom one to the previous (issues 20–21: the reverse). Hit rectangles are unchanged
+- To cope with build differences, a reader SHOULD locate the index (the only `GARTTEXT` in hunk 2), the requesters (by their title text) and the tile sheet (the `lea <hunk 3>,a1` / `cmp.w #$10,d0` pair) by content rather than by fixed offsets
+
 ## 4. PowerPacker compression
 
 Most data is compressed with PowerPacker [V]. A reader MUST implement the decompressor below.

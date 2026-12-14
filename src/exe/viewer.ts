@@ -17,14 +17,15 @@ export type RequesterName =
   | 'continueSearch' | 'searching' | 'search' | 'notFound' | 'message';
 
 /**
- * Code offsets (hunk 0, identical in GV20 and GV21) of the address operands
- * that point at each requester definition and at the tile sheet (SPEC 12.6).
+ * Requesters are recognised by their own text (SPEC 12.6), so the loader
+ * needs no per-build code offsets. Order matters: more specific first.
  */
-const REQUESTER_OPERANDS: Record<RequesterName, number> = {
-  music: 0x0e4a, goto: 0x10a6, quit: 0x116e, output: 0x41b4, saving: 0x43a2, printing: 0x43b8,
-  continueSearch: 0x50e6, searching: 0x50f8, search: 0x510e, notFound: 0x517a, message: 0x747a,
-};
-const TILE_SHEET_OPERAND = 0x7a5e;
+const REQUESTER_TITLES: [RequesterName, string][] = [
+  ['continueSearch', 'OK TO CONTINUE'], ['quit', 'OK TO'], ['music', 'SELECT MUSIC'],
+  ['search', 'ENTER TEXT'], ['goto', 'ENTER PAGE'], ['message', 'ERROR'],
+  ['notFound', 'Search string not found'], ['printing', 'PRINTING ARTICLE'],
+  ['saving', 'SAVING ARTICLE'], ['output', 'OUTPUT ARTICLE'], ['searching', 'SEARCHING'],
+];
 
 export interface ViewerAssets {
   h1: Uint8Array;
@@ -48,7 +49,6 @@ const HUNK_BSS = 0x3eb;
 const HUNK_RELOC32 = 0x3ec;
 const HUNK_SYMBOL = 0x3f0;
 const HUNK_END = 0x3f2;
-const INDEX_GART = 0x1052e;
 const SPRITE_COLOURS = [0x00f, 0x000, 0x77f, 0xaaf];
 
 interface RawHunk { type: number; data: Uint8Array; relocs: Map<number, number[]> }
@@ -125,16 +125,67 @@ export function viewerAssets(file: Uint8Array): ViewerAssets {
   const h0 = hunks[0]!;
   const h3 = hunks[3];
   if (!h3) throw new Error('viewer: missing hunk 3');
-  const dv0 = new DataView(h0.buffer, h0.byteOffset, h0.byteLength);
-  const requesters = Object.fromEntries(
-    Object.entries(REQUESTER_OPERANDS).map(([name, off]) => [name, dv0.getUint32(off)]),
-  ) as Record<RequesterName, number>;
+  const index = findBytes(h2, "GARTTEXT", 0); // the embedded index is hunk 2's only GART (SPEC 12.4)
+  if (index < 0) throw new Error('viewer: embedded index not found');
   return {
-    h1, h2, h3, panels, requesters,
-    tiles: dv0.getUint32(TILE_SHEET_OPERAND),
+    h1, h2, h3, panels,
+    requesters: findRequesters(h3, relocs[3]?.get(3) ?? []),
+    tiles: findTileSheet(h0, relocs[0]?.get(3) ?? []),
     panelPalette: panelPaletteFromCopper(h1),
-    indexGart: gartAt(h2, INDEX_GART),
+    indexGart: gartAt(h2, index),
   };
+}
+
+function findBytes(hay: Uint8Array, text: string, from: number): number {
+  const n = [...text].map((c) => c.charCodeAt(0));
+  outer: for (let i = from; i + n.length <= hay.length; i++) {
+    for (let k = 0; k < n.length; k++) if (hay[i + k] !== n[k]) continue outer;
+    return i;
+  }
+  return -1;
+}
+
+/** Requester definitions: three consecutive self-relocated pointers (box, ?, texts) in hunk 3. */
+function findRequesters(h3: Uint8Array, selfRelocs: number[]): Record<RequesterName, number> {
+  const dv = new DataView(h3.buffer, h3.byteOffset, h3.byteLength);
+  const rel = new Set(selfRelocs);
+  const found: Partial<Record<RequesterName, number>> = {};
+  for (const o of [...rel].sort((a, b) => a - b)) {
+    if (!rel.has(o + 4) || !rel.has(o + 8)) continue;
+    const box = dv.getUint32(o);
+    const texts = dv.getUint32(o + 8);
+    if (box + 4 > h3.length || texts >= h3.length) continue;
+    const w = dv.getUint16(box);
+    const h = dv.getUint16(box + 2);
+    if (w < 4 || w > 40 || h < 3 || h > 13) continue;
+    const title = firstText(h3, texts);
+    const hit = REQUESTER_TITLES.find(([, t]) => title.startsWith(t));
+    if (hit && found[hit[0]] === undefined) found[hit[0]] = o;
+  }
+  const missing = REQUESTER_TITLES.map(([n]) => n).filter((n) => found[n] === undefined);
+  if (missing.length) throw new Error(`viewer: requesters not found: ${missing.join(', ')}`);
+  return found as Record<RequesterName, number>;
+}
+
+function firstText(h3: Uint8Array, p: number): string {
+  for (let guard = 0; guard < 8 && p < h3.length; guard++) {
+    let q = p;
+    while (q < h3.length && h3[q] !== 0) q++;
+    const s = String.fromCharCode(...h3.subarray(h3[p] === 0xba ? p + 1 : p, q)).trim();
+    if (s) return s;
+    p = q + 1;
+  }
+  return '';
+}
+
+/** The tile sheet: `lea <hunk 3>,a1` followed by `cmp.w #$10,d0` (SPEC 12.6, 0x7A5C). */
+function findTileSheet(h0: Uint8Array, relocsTo3: number[]): number {
+  const dv = new DataView(h0.buffer, h0.byteOffset, h0.byteLength);
+  for (const o of relocsTo3) {
+    if (o < 2 || o + 8 > h0.length) continue;
+    if (dv.getUint16(o - 2) === 0x43f9 && dv.getUint16(o + 4) === 0xb07c && dv.getUint16(o + 6) === 0x0010) return dv.getUint32(o);
+  }
+  throw new Error('viewer: requester tile sheet not found');
 }
 
 /** Panel colours: the MOVEs after the copper WAIT for line 262 (v=6, mask 0xFF00). */

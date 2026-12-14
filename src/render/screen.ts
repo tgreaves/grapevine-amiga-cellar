@@ -45,8 +45,9 @@ export interface ScreenInput {
   /** Panel offsets in hunk 1 and the panel-band palette (from viewerAssets). */
   panels: [number, number];
   panelPalette: number[];
-  /** Article-pad arrows lit (move possible) or dimmed (SPEC 12.5). */
-  pad: { left: boolean; right: boolean; up: boolean; down: boolean };
+  /** Article-pad arrows lit (move possible) or dimmed, and the issue's pad layout (SPEC 12.5). */
+  pad: { left: boolean; right: boolean; top: boolean; bottom: boolean };
+  padLayout: PadLayout;
   statusLeft: string; // "NNN - Title"
   statusRight: string; // "Page NN of NN"
 }
@@ -151,18 +152,37 @@ export function composeScreen(input: ScreenInput): Uint8ClampedArray<ArrayBuffer
  * lit or dimmed, copied into the shown panel (0x3B5A: 2 bytes per row, rows
  * 40 bytes apart, planes 0x5F0 apart; source rows follow one another).
  */
-const ARROWS = {
+export interface PadArrow { at: number; lit: number; dim: number }
+export interface PadLayout {
+  left: PadArrow; right: PadArrow; top: PadArrow; bottom: PadArrow;
+  /** Which way the top square moves through the articles (issue 19: next; 20–21: previous). */
+  top_moves: 'previous' | 'next';
+}
+
+/** GV20/GV21 (0x3B88). */
+export const PAD_GV21: PadLayout = {
   left: { at: 0x22b, lit: 0x48, dim: 0xfc },
   right: { at: 0x22e, lit: 0xa2, dim: 0x156 },
-  up: { at: 0xc5, lit: 0x1b0, dim: 0x264 },
-  down: { at: 0x3bd, lit: 0x20a, dim: 0x2be },
-} as const;
+  top: { at: 0xc5, lit: 0x1b0, dim: 0x264 },
+  bottom: { at: 0x3bd, lit: 0x20a, dim: 0x2be },
+  top_moves: 'previous',
+};
+
+/** Gv19 (0x3AA4): side arrows a row lower; the top square moves to the next article. */
+export const PAD_GV19: PadLayout = {
+  left: { at: 0x253, lit: 0x48, dim: 0xfc },
+  right: { at: 0x256, lit: 0xa2, dim: 0x156 },
+  top: { at: 0xc5, lit: 0x1b0, dim: 0x264 },
+  bottom: { at: 0x3e5, lit: 0x20a, dim: 0x2be },
+  top_moves: 'next',
+};
 
 function panelWithArrows(input: ScreenInput): Uint8Array {
   const start = input.panels[input.panel];
   const panel = input.h1.slice(start, start + PANEL_PLANE * 5);
-  for (const [name, a] of Object.entries(ARROWS)) {
-    let src = input.pad[name as keyof typeof ARROWS] ? a.lit : a.dim;
+  for (const name of ['left', 'right', 'top', 'bottom'] as const) {
+    const a = input.padLayout[name];
+    let src = input.pad[name] ? a.lit : a.dim;
     for (let k = 0; k < 5; k++) {
       for (let r = 0; r < 9; r++) {
         const o = k * PANEL_PLANE + a.at + r * PANEL_BYTES;

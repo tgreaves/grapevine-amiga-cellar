@@ -50,7 +50,8 @@ export interface IssueSection {
   available: boolean;
   articles: IssueArticle[];
   /** The GrapevineHeaders copy of this section's table. */
-  headersCopy: ArticleTable;
+  /** The GrapevineHeaders copy of this section's table; null for issues without that file (issue 19). */
+  headersCopy: ArticleTable | null;
   /** The articles file's own table and recovery result, when available. */
   file: ArticlesFile | null;
 }
@@ -169,20 +170,20 @@ export function loadIssue(diskImages: Uint8Array[], profile: IssueProfile, optio
   const notes: string[] = [];
 
   // Index.
-  const headersBytes = requireFile(disks, profile, profile.headers);
-  const headers = parseHeaders(headersBytes, describeRef(profile, profile.headers));
-  if (headers.sections.length !== profile.sections.length) {
-    throw new GrapevineIssueError(`${describeRef(profile, profile.headers)} has ${headers.sections.length} sections; the profile expects ${profile.sections.length}`);
+  const headersRef = profile.headers;
+  const headers = headersRef ? parseHeaders(requireFile(disks, profile, headersRef), describeRef(profile, headersRef)) : null;
+  if (headers && headersRef && headers.sections.length !== profile.sections.length) {
+    throw new GrapevineIssueError(`${describeRef(profile, headersRef)} has ${headers.sections.length} sections; the profile expects ${profile.sections.length}`);
   }
 
   const sections: IssueSection[] = profile.sections.map(({ section, file: ref }) => {
-    const headersCopy = headers.sections[section - 1];
-    if (!headersCopy) throw new GrapevineIssueError(`headers have no section ${section}`);
+    const headersCopy = headers ? headers.sections[section - 1] ?? null : null;
+    if (headers && !headersCopy) throw new GrapevineIssueError(`headers have no section ${section}`);
     const volume = profile.volumes[ref.disk] ?? `disk ${ref.disk + 1}`;
     const disk = disks[ref.disk];
     if (!disk) {
       // SPEC R5: show the index from the headers copy, marked unavailable.
-      const articles: IssueArticle[] = headersCopy.entries.map((e) => ({
+      const articles: IssueArticle[] = (headersCopy?.entries ?? []).map((e) => ({
         section,
         index: e.index,
         title: e.title,

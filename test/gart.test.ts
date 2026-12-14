@@ -60,7 +60,7 @@ describe('GART test vectors', () => {
     const i20 = issue20();
     const ed = i20.article(1, 0);
     expect([ed.title, ed.offset, ed.length]).toEqual(['Editorial', 5_378, 3_638]);
-    expect(i20.sections[0]!.headersCopy.entries[0]!.length).toBe(3_642);
+    expect(i20.sections[0]!.headersCopy!.entries[0]!.length).toBe(3_642);
 
     const adv = i20.article(1, 32);
     const g = adv.load();

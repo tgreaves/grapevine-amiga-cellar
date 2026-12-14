@@ -36,7 +36,8 @@ export interface IssueProfile {
   /** Volume name of each disk, in disk order. */
   volumes: string[];
   executable: FileRef & { crunched: boolean };
-  headers: FileRef;
+  /** The article index file; absent in issue 19, whose titles come from each articles file's own table. */
+  headers?: FileRef;
   clipStore: FileRef;
   stuff: FileRef;
   /** Articles file per section; section s (1-based) uses headers section s − 1. */
@@ -121,7 +122,38 @@ export const GRAPEVINE_20: IssueProfile = {
   },
 };
 
+export const GRAPEVINE_19: IssueProfile = {
+  id: 'grapevine-19',
+  issue: 19,
+  released: '1994-04-12',
+  volumes: ['GV19a', 'GV19b', 'GV19c'],
+  executable: { disk: 0, name: 'Gv19', crunched: true },
+  clipStore: { disk: 0, name: 'ClipStore' },
+  stuff: { disk: 0, name: 'GrapevineStuff' },
+  sections: [
+    { section: 1, file: { disk: 0, name: 'GrapevineArticles#1' } },
+    { section: 2, file: { disk: 1, name: 'GrapevineArticles#2' } },
+    { section: 3, file: { disk: 2, name: 'GrapevineArticles#3' } },
+  ],
+  ignoredFiles: [],
+  stuffBlobs: [
+    { index: 0, kind: 'module' },
+    { index: 1, kind: 'screen', role: 'presents', width: 640, height: 256, depth: 4, description: '"LSD Presents"' },
+    { index: 2, kind: 'screen', role: 'title', width: 640, height: 256, depth: 4, description: '"Grapevine 19" title' },
+    { index: 3, kind: 'screen', role: 'notice', width: 320, height: 256, depth: 5, description: 'PD notice (release date 12-04-94)' },
+    { index: 4, kind: 'module' },
+    { index: 5, kind: 'module' },
+  ],
+  screenOrder: ['presents', 'title', 'notice'],
+  fonts: {
+    kind: 'borrowed',
+    fromProfile: 'grapevine-21',
+    reason: "Gv19 is crunched and the core library does not unpack executables. The viewer app reads Gv19's own fonts via src/exe/viewer.ts; its glyph tables are at the same offsets as GV21's",
+  },
+};
+
 export const PROFILES: Readonly<Record<string, IssueProfile>> = {
+  [GRAPEVINE_19.id]: GRAPEVINE_19,
   [GRAPEVINE_20.id]: GRAPEVINE_20,
   [GRAPEVINE_21.id]: GRAPEVINE_21,
 };

@@ -7,7 +7,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cache = new Map<string, Uint8Array>();
 
 /** Read one of the real disk images from adf/ (never modified). */
-export function adf(name: '20-1' | '20-2' | '21-1' | '21-2'): Uint8Array {
+export function adf(name: '19-1' | '19-2' | '19-3' | '20-1' | '20-2' | '21-1' | '21-2'): Uint8Array {
   let b = cache.get(name);
   if (!b) {
     b = new Uint8Array(readFileSync(join(root, 'adf', `grapevine${name}.adf`)));

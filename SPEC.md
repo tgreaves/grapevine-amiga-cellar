@@ -154,6 +154,13 @@ Added 2026-12-14 (Internet Archive `grapevine-15`, MD5s verified). Release date 
 - 51 clips. Three 320 × 256 × 5 screens. Modules "just add lsd", "midnight magic 2", "lazertrack heaven 3". Silver panels with red lettering
 - Viewer `GV15`: Huffman-crunched; control-code dispatcher identical to `GV21`'s (so the `{8`, `{#` and `{>` in its text are drawn as characters). Glyph tables as `GV21` except the 4 × 4 title font's first strip, which starts a row later (0x6A28). All four pad arrows are drawn a row lower than `GV21`'s (0x253, 0x256, 0xED, 0x3E5); the top square moves to the next article
 
+### 3.9 Issue 14 [V, C]
+
+Added 2026-12-14 (Internet Archive `grapevine-14`, MD5s verified). Release date 25-02-93.
+
+- 3 disks (`GV14a`–`GV14c`), 3 sections (54, 175, 109 articles), all older variants: 326 `TEXT, CLIP, PALT, MISC` and 12 picture articles without `LOCL`. Pictures also appear inside text articles (7.7). 63 clips. Three 320 × 256 × 5 screens. Modules "grapevine15", "enigmatic feelings", "happiness island". A different panel design (blue buttons labelled "!", "Page ?", "first Page", "last Page", a MENU swap)
+- Viewer `gv14` (lower case): Huffman-crunched, an older build. **All hunk 2 glyph tables move**: the pad-arrow images at its start are 8 rows (0x50 bytes) instead of 9, so the fonts start at 0x2F0 (12 fonts 0x5F0/0x600 apart as before) and the later tables shift too (`GLYPHS_GV14`). The status strip and requesters MUST use the issue's own font offsets. Pad arrows at 0x27B, 0x27E, 0xED, 0x3E5, 8 rows each; the top square moves to the next article
+
 ## 4. PowerPacker compression
 
 Most data is compressed with PowerPacker [V]. A reader MUST implement the decompressor below.
@@ -406,7 +413,9 @@ The expanded stream:
 - The viewer shows pictures 200 rows tall (`mulu #$C8`, 0x3EDE) [C]. All 4 pictures are 320 × 200 pixels in 2 bitplanes (16,000 bytes) [V]
 - A picture replaces the page band: the copper's page bitplane pointers and data-fetch registers are switched to the picture (0x3E74–0x3F46) [C]
 - The 4 pictures share one palette. Colours 0–7 equal the article's `PALT` set B [V]
-- Each picture is assumed to be shown as one page, in `PINF` order [I]. How the original displays a 320-pixel low-resolution picture in its high-resolution page is [U] (OQ-14)
+- **Picture pages are inserted among the text pages** (0x56F0–0x578A) [C]. The page table holds two column pointers per text page (44 lines per page; last page index = *m0* / 44). Walking the columns with a counter, whenever the counter equals the next `PINF` key, a picture page is inserted after the page holding that column, and the walk continues through the grown table. Keys are therefore column numbers; a key with the high bit set (0xFFFF in issues 19–21, 0x8000 in issue 14) never matches and ends the list
+- With *m1* ≠ 0, page 0 is hidden and numbering starts at 1 (7.5). So issue 20's *Checkmate* (keys 0, 2, 4, 6; an empty text page) shows its four pictures as pages 1–4 of 4, and issue 14's *Phantom Shift* (key 26) shows its map as page 15 of 16, between text pages
+- A picture replaces the page band for its page and is shown 200 rows tall; rows below 200 are not displayed
 
 ### 7.8 Issue 21, disk 1 test vectors [V]
 

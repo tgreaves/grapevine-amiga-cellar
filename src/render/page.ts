@@ -43,6 +43,15 @@ export const GLYPHS_GV21: GlyphLayout = {
   bitReverse: 0x102a2,
 };
 
+/** GV14: hunk 2 starts with smaller pad-arrow images, so the tables sit 0x28 (fonts) or more earlier. */
+export const GLYPHS_GV14: GlyphLayout = {
+  fonts: [0x2f0, 0x8e0, 0xed0, 0x14c0, 0x1ab0, 0x20a0, 0x2690, 0x2c80, 0x3280, 0x3880, 0x3e80, 0x4480],
+  altLatin1: 0xf066, altCp437: 0xf966,
+  doubleHeight: 0x4a80, doubleWidth: 0x5140, doubleBoth: 0x5d40,
+  title4Low: 0x6a00, title4High: 0x8440, title8Letters: 0xa0c0, title8Digits: 0xdbd0,
+  bitReverse: 0x1027a,
+};
+
 /** GV15: the 4 × 4 title font's first strip starts a row later (0x6A28); everything else as GV21. */
 export const GLYPHS_GV15: GlyphLayout = { ...GLYPHS_GV21, title4Low: 0x6a28 };
 

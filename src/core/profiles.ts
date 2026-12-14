@@ -122,6 +122,36 @@ export const GRAPEVINE_20: IssueProfile = {
   },
 };
 
+export const GRAPEVINE_14: IssueProfile = {
+  id: 'grapevine-14',
+  issue: 14,
+  released: '1993-02-25',
+  volumes: ['GV14a', 'GV14b', 'GV14c'],
+  executable: { disk: 0, name: 'gv14', crunched: true },
+  clipStore: { disk: 0, name: 'ClipStore' },
+  stuff: { disk: 0, name: 'GrapevineStuff' },
+  sections: [
+    { section: 1, file: { disk: 0, name: 'GrapevineArticles#1' } },
+    { section: 2, file: { disk: 1, name: 'GrapevineArticles#2' } },
+    { section: 3, file: { disk: 2, name: 'GrapevineArticles#3' } },
+  ],
+  ignoredFiles: [],
+  stuffBlobs: [
+    { index: 0, kind: 'module' },
+    { index: 1, kind: 'screen', role: 'presents', width: 320, height: 256, depth: 5, description: '"LSD Presents"' },
+    { index: 2, kind: 'screen', role: 'title', width: 320, height: 256, depth: 5, description: '"Grapevine 14" title' },
+    { index: 3, kind: 'screen', role: 'notice', width: 320, height: 256, depth: 5, description: 'PD notice (release date 25-02-93)' },
+    { index: 4, kind: 'module' },
+    { index: 5, kind: 'module' },
+  ],
+  screenOrder: ['presents', 'title', 'notice'],
+  fonts: {
+    kind: 'borrowed',
+    fromProfile: 'grapevine-21',
+    reason: "gv14 is crunched and the core library does not unpack executables. The viewer app reads gv14's own fonts via src/exe/viewer.ts; its glyph tables sit 0x28 or more before GV21's",
+  },
+};
+
 export const GRAPEVINE_15: IssueProfile = {
   id: 'grapevine-15',
   issue: 15,
@@ -282,6 +312,7 @@ export const GRAPEVINE_19: IssueProfile = {
 };
 
 export const PROFILES: Readonly<Record<string, IssueProfile>> = {
+  [GRAPEVINE_14.id]: GRAPEVINE_14,
   [GRAPEVINE_15.id]: GRAPEVINE_15,
   [GRAPEVINE_16.id]: GRAPEVINE_16,
   [GRAPEVINE_17.id]: GRAPEVINE_17,

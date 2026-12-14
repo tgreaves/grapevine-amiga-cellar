@@ -5,6 +5,7 @@
  */
 import { BYTES_PER_ROW, PAGE_HEIGHT, PAGE_WIDTH, PLANE_SIZE, type PageBitmap } from './page.js';
 import { REQ_ROWS, requesterPixel, type RequesterView } from './requester.js';
+import { GLYPHS_GV21, type GlyphLayout } from './page.js';
 
 export const SCREEN_FIRST_LINE = 40;
 export const SCREEN_LAST_LINE = 300;
@@ -18,7 +19,6 @@ const PANEL_FIRST = 263;
 const PANEL_ROWS = 38;
 const PANEL_BYTES = 40;
 const PANEL_PLANE = 0x5f0;
-const STATUS_FONT = 0xef8; // font 2 ('E'), hunk 2
 const STATUS_PAGE_X = 0x42;
 
 /** A low-resolution picture page (SPEC 7.7). */
@@ -36,6 +36,8 @@ export interface ScreenInput {
   page?: PageBitmap; // text page, or…
   picture?: PicturePage; // …a picture page, or…
   requester?: RequesterView; // …a requester screen (palette: REQUESTER_PALETTE)
+  /** Where the viewer's glyph tables are (the status strip uses font 2). */
+  glyphs?: GlyphLayout;
   /** Status-strip text colour; fades up to 0xFFF (SPEC 12.5). */
   statusInk?: number;
   palette: number[]; // 8 page colours, 0x0RGB
@@ -135,7 +137,8 @@ export function composeScreen(input: ScreenInput): Uint8ClampedArray<ArrayBuffer
 
   function drawPictureRow(r: number, line: number): void {
     const pic = input.picture!;
-    if (r >= pic.height) { fillLine(line, pic.palette[0]); return; }
+    // The viewer shows 200 picture rows (0x3EDE, mulu #$C8); anything below is not displayed.
+    if (r >= Math.min(pic.height, 200)) { fillLine(line, pic.palette[0]); return; }
     const lores = pic.bytesPerRow === 40;
     const planeSize = pic.bytesPerRow * pic.height;
     for (let x = 0; x < (lores ? 320 : 640); x++) {
@@ -157,6 +160,8 @@ export interface PadLayout {
   left: PadArrow; right: PadArrow; top: PadArrow; bottom: PadArrow;
   /** Which way the top square moves through the articles (issue 19: next; 20–21: previous). */
   top_moves: 'previous' | 'next';
+  /** Rows per arrow image (9; 8 in GV14). */
+  rows?: number;
 }
 
 /** GV20/GV21 (0x3B88). */
@@ -166,6 +171,16 @@ export const PAD_GV21: PadLayout = {
   top: { at: 0xc5, lit: 0x1b0, dim: 0x264 },
   bottom: { at: 0x3bd, lit: 0x20a, dim: 0x2be },
   top_moves: 'previous',
+};
+
+/** GV14 (0x3B30): smaller 8-row arrow images, at their own positions. */
+export const PAD_GV14: PadLayout = {
+  left: { at: 0x27b, lit: 0x48, dim: 0xe8 },
+  right: { at: 0x27e, lit: 0x98, dim: 0x138 },
+  top: { at: 0xed, lit: 0x188, dim: 0x23c },
+  bottom: { at: 0x3e5, lit: 0x1e2, dim: 0x296 },
+  top_moves: 'next',
+  rows: 8,
 };
 
 /** GV15 (0x3B7C): as Gv19, but the top arrow is a row lower too. */
@@ -193,7 +208,7 @@ function panelWithArrows(input: ScreenInput): Uint8Array {
     const a = input.padLayout[name];
     let src = input.pad[name] ? a.lit : a.dim;
     for (let k = 0; k < 5; k++) {
-      for (let r = 0; r < 9; r++) {
+      for (let r = 0; r < (input.padLayout.rows ?? 9); r++) {
         const o = k * PANEL_PLANE + a.at + r * PANEL_BYTES;
         panel[o] = input.h2[src] ?? 0;
         panel[o + 1] = input.h2[src + 1] ?? 0;
@@ -211,7 +226,7 @@ function drawStatus(input: ScreenInput): Uint8Array {
     for (let i = 0; i < s.length && x + i < BYTES_PER_ROW; i++) {
       const c = s.charCodeAt(i);
       if (c < 0x20) break;
-      const src = STATUS_FONT + 1 + ((c - 0x20) << 4);
+      const src = (input.glyphs ?? GLYPHS_GV21).fonts[2]! + 1 + ((c - 0x20) << 4);
       for (let r = 0; r < 8; r++) strip[r * BYTES_PER_ROW + x + i] = input.h2[src + 2 * r] ?? 0;
     }
   };

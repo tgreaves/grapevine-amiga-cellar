@@ -3,14 +3,15 @@
  * each issue's own data (SPEC 12, 13.6). Deviations are logged in
  * DEVIATIONS.md.
  */
-import { GRAPEVINE_15, GRAPEVINE_16, GRAPEVINE_17, GRAPEVINE_18, GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
+import { GRAPEVINE_14, GRAPEVINE_15, GRAPEVINE_16, GRAPEVINE_17, GRAPEVINE_18, GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
 import { viewerAssets, type RequesterName, type ViewerAssets } from '../exe/viewer.js';
 import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../render/requester.js';
-import { GLYPHS_GV15, GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderPage, type GlyphLayout, type PageBitmap } from '../render/page.js';
-import { composeScreen, PAD_GV15, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
+import { GLYPHS_GV14, GLYPHS_GV15, GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderPage, type GlyphLayout, type PageBitmap } from '../render/page.js';
+import { composeScreen, PAD_GV14, PAD_GV15, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
 
 const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad: PadLayout; glyphs?: GlyphLayout }> = {
+  '14': { profile: GRAPEVINE_14, files: ['adf/grapevine14-1.adf', 'adf/grapevine14-2.adf', 'adf/grapevine14-3.adf'], pad: PAD_GV14, glyphs: GLYPHS_GV14 },
   '15': { profile: GRAPEVINE_15, files: ['adf/grapevine15-1.adf', 'adf/grapevine15-2.adf', 'adf/grapevine15-3.adf'], pad: PAD_GV15, glyphs: GLYPHS_GV15 },
   '16': { profile: GRAPEVINE_16, files: ['adf/grapevine16-1.adf', 'adf/grapevine16-2.adf', 'adf/grapevine16-3.adf'], pad: PAD_GV19, glyphs: GLYPHS_GV16 },
   '17': { profile: GRAPEVINE_17, files: ['adf/grapevine17-1.adf', 'adf/grapevine17-2.adf', 'adf/grapevine17-3.adf'], pad: PAD_GV19 },
@@ -165,18 +166,38 @@ function highlight(text: Uint8Array, term: string): Uint8Array {
   return fromLatin1(src.replace(re, (m) => `{7${m.toUpperCase()}{1`));
 }
 
+/**
+ * The article's pages (0x56F0–0x578A): one per 44 text lines, with each picture
+ * inserted after the page holding the column its PINF key names (the page table
+ * holds two column pointers per page). A non-zero MISC m1 hides page 0 (0x3D38).
+ */
+type Page = { start: number } | { picture: PicturePage };
+let pagesCache: { art: GartArticle; key: string; pages: Page[] } | null = null;
+function pagesOf(art: GartArticle): Page[] {
+  const key = state.search?.term ?? '';
+  if (pagesCache?.art === art && pagesCache.key === key) return pagesCache.pages;
+  const cols: (Page | null)[] = [];
+  for (const start of pageStarts(articleText(art))) cols.push({ start }, null);
+  const pics = art.pictures ?? [];
+  let k = 0;
+  for (let col = 0; col < cols.length && k < pics.length; col++) {
+    if (pics[k]!.key !== col) continue;
+    const p = pics[k++]!.picture;
+    cols.splice(col + 2, 0, { picture: { bytesPerRow: p.width / 8, height: p.height, depth: p.depth, planes: p.planes, palette: p.palette } }, null);
+  }
+  let pages = cols.filter((_, i) => i % 2 === 0) as Page[];
+  if (art.misc.m1 !== 0 && pages.length > 1) pages = pages.slice(1);
+  pagesCache = { art, key, pages };
+  return pages;
+}
+
 function pageCount(art: GartArticle): number {
-  if (art.pictures) return art.pictures.length;
-  return pageStarts(articleText(art)).length;
+  return pagesOf(art).length;
 }
 
 function pictureFor(art: GartArticle, page: number): PicturePage | undefined {
-  const pics = art.pictures;
-  if (!pics) return undefined;
-  const p = [...pics].sort((a, b) => a.key - b.key)[page]?.picture;
-  if (!p) return undefined;
-  const bytesPerRow = p.width / 8;
-  return { bytesPerRow, height: p.height, depth: p.depth, planes: p.planes, palette: p.palette };
+  const p = pagesOf(art)[page];
+  return p && 'picture' in p ? p.picture : undefined;
 }
 
 function pageBitmap(art: GartArticle): PageBitmap {
@@ -184,12 +205,12 @@ function pageBitmap(art: GartArticle): PageBitmap {
   if (pageCache?.key === key) return pageCache.bitmap;
   const L = state.loaded!;
   const text = articleText(art);
-  const starts = pageStarts(text);
+  const pg = pagesOf(art)[state.page];
   const bitmap = renderPage({
     h2: L.assets.h2,
     glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21,
     text,
-    start: starts[state.page] ?? 0,
+    start: pg && 'start' in pg ? pg.start : 0,
     braceAsColon: state.current < 0,
     colourOff: state.colourOff,
     clip: (slot) => {
@@ -250,7 +271,7 @@ function draw(): void {
     colourOff: state.colourOff,
     panel: state.panel,
     panels: L.assets.panels,
-    panelPalette: L.assets.panelPalette, pad: padState(), padLayout: ISSUES[L.key]!.pad,
+    panelPalette: L.assets.panelPalette, pad: padState(), padLayout: ISSUES[L.key]!.pad, glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21,
     statusLeft: statusLeft(),
     statusRight: `Page ${pad(state.page + 1, 2)} of ${pad(pages, 2)}`,
   });
@@ -286,13 +307,13 @@ function withHighlight(bm: PageBitmap): PageBitmap {
 function drawRequester(): void {
   const L = state.loaded!;
   const r = state.req!;
-  reqView = renderRequester({ h2: L.assets.h2, h3: L.assets.h3, def: L.assets.requesters[r.kind], tiles: L.assets.tiles, toggles: r.toggles, input: r.input, texts: r.texts });
+  reqView = renderRequester({ h2: L.assets.h2, h3: L.assets.h3, glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21, def: L.assets.requesters[r.kind], tiles: L.assets.tiles, toggles: r.toggles, input: r.input, texts: r.texts });
   r.toggles ??= reqView.toggles.map((t) => t.on);
   const art = currentArticle();
   const pages = art ? pageCount(art) : 1;
   const rgba = composeScreen({
     h1: L.assets.h1, h2: L.assets.h2, requester: reqView, palette: REQUESTER_PALETTE,
-    flashOn: true, colourOff: false, panel: state.panel, panels: L.assets.panels, panelPalette: L.assets.panelPalette, pad: padState(), padLayout: ISSUES[L.key]!.pad,
+    flashOn: true, colourOff: false, panel: state.panel, panels: L.assets.panels, panelPalette: L.assets.panelPalette, pad: padState(), padLayout: ISSUES[L.key]!.pad, glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21,
     statusLeft: statusLeft(), statusRight: `Page ${pad(state.page + 1, 2)} of ${pad(pages, 2)}`,
   });
   ctx.putImageData(new ImageData(rgba, SCREEN_WIDTH, SCREEN_HEIGHT), 0, 0);
@@ -470,7 +491,7 @@ function printArticle(pageOnly: boolean, text: boolean, graphics: boolean): void
   const total = pageCount(art);
   const pages = pageOnly ? [state.page] : [...Array(total).keys()];
   const images: string[] = [];
-  const starts = pageStarts(articleText(art));
+  const list = pagesOf(art);
   for (const p of pages) {
     const c = document.createElement('canvas');
     c.width = 640; c.height = 410;
@@ -490,7 +511,8 @@ function printArticle(pageOnly: boolean, text: boolean, graphics: boolean): void
       }
       g.putImageData(d, 0, 0);
     } else if (!pic && text) {
-      const bm = renderPage({ h2: L.assets.h2, glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21, text: articleText(art), start: starts[p] ?? 0, colourOff: true, braceAsColon: state.current < 0, clip: () => undefined });
+      const entry = list[p];
+      const bm = renderPage({ h2: L.assets.h2, glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21, text: articleText(art), start: entry && 'start' in entry ? entry.start : 0, colourOff: true, braceAsColon: state.current < 0, clip: () => undefined });
       g.fillStyle = '#000';
       for (let y = 0; y < 205; y++) for (let x = 0; x < 640; x++) {
         const o = y * 80 + (x >> 3);
@@ -525,11 +547,12 @@ function runSearch(term: string, all: boolean, cont: boolean): void {
   if (hit < 0) { state.search = null; openReq({ kind: 'notFound', input: '' }); return; }
   state.search = { term, article: hit, all };
   pageCache = null;
-  const text = highlight(L.articles[hit]!.load().text, term);
-  const at = latin1(text).indexOf('{7');
-  const starts = pageStarts(text);
+  const art = L.articles[hit]!.load();
+  const at = latin1(highlight(art.text, term)).indexOf('{7');
+  state.current = hit; // so pagesOf sees the highlighted text
+  const list = pagesOf(art);
   let page = 0;
-  while (page + 1 < starts.length && starts[page + 1]! <= at) page++;
+  list.forEach((pg, i) => { if ('start' in pg && pg.start <= at) page = i; });
   show(hit, page);
 }
 

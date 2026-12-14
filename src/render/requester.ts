@@ -14,8 +14,7 @@ export const REQUESTER_PALETTE = [0x444, 0xfff, 0x222, 0x888, 0x000, 0xfff, 0x88
 
 const TILE_SHEET_STRIDE = 0x46; // 35 tiles × 2 bytes per row
 const TILE_PLANE = 0x460; // 16 rows × 0x46
-const FONT_C = 0x318;
-const FONT_DOUBLE = 0x5d68;
+import { GLYPHS_GV21, type GlyphLayout } from './page.js';
 
 export interface Rect { x: number; y: number; w: number; h: number } // page-band pixels (hires x, row y)
 
@@ -40,12 +39,16 @@ export interface RequesterInput {
   toggles?: boolean[];
   /** Text typed into the field. */
   input?: string;
+  /** Where the viewer's glyph tables are (font C and the double-size font). */
+  glyphs?: GlyphLayout;
   /** Replaces the definition's text list (used for message requesters). */
   texts?: Uint8Array[];
 }
 
 export function renderRequester(r: RequesterInput): RequesterView {
   const { h2, h3 } = r;
+  const FONT_C = (r.glyphs ?? GLYPHS_GV21).fonts[0]!;
+  const FONT_DOUBLE = (r.glyphs ?? GLYPHS_GV21).doubleBoth;
   const dv = new DataView(h3.buffer, h3.byteOffset, h3.byteLength);
   const planes: [Uint8Array, Uint8Array, Uint8Array] = [new Uint8Array(REQ_PLANE), new Uint8Array(REQ_PLANE), new Uint8Array(REQ_PLANE)];
   const box = dv.getUint32(r.def);

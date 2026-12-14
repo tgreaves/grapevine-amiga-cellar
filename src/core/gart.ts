@@ -198,7 +198,7 @@ export function parsePictures(pinf: GartChunk, pics: GartChunk, where = 'GART'):
   for (let p = 0; ; p += 6) {
     if (p + 2 > info.length) throw new GrapevineFormatError(`${where} PINF`, 'no 0xFFFF terminator', p);
     const key = u16(info, p);
-    if (key === 0xffff) break;
+    if (key & 0x8000) break; // 0xFFFF (issues 19–21) or 0x8000 (issue 14): never a column number (SPEC 7.7)
     const offset = u32(info, p + 2, `${where} PINF`);
     const w = `${where} PICS record at ${offset}`;
     if (!hasMagic(data, offset, 'GPAK')) throw new GrapevineFormatError(w, 'missing GPAK magic', offset);

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | SPEC.md, grapevine-amiga-cellar project |
-| **Version** | 0.4 (draft) |
+| **Version** | 0.5 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |
 | **Evidence base** | Both issues complete. Issue 20: `adf/grapevine20-1.adf`, SHA-256 `ca4fd3d1ad86bfee9866fb84075793114a94cc8397a800b8d74cc56f4b5fbe85`; `adf/grapevine20-2.adf`, SHA-256 `2d27f85df28e3f162248bd7642bea572c3e54acd26e8f01f50f658ce03f70032`. Issue 21, disk 1: `adf/grapevine21-1.adf`, SHA-256 `8be0177bca2259a7951c41df4b6e5894a7b97e3f81261ac7baf9c02c7a3d5c83`. Disk 2: `adf/grapevine21-2.adf`, SHA-256 `bcea6d390b5c0f7c16cd956ed7af7c581e3ef9e97cc493d83722a98ccbf72d11` |
@@ -16,6 +16,7 @@
 | 0.2 | 2026-12-14 | Issue 21 disk 2 added: all 214 articles checked. Older-format articles (4-byte `MISC`, no `LOCL`) specified. `LOCL` identified as a per-page palette table. Codes `{7`, `{O`, `{P` added, plus stray-brace behaviour. Font location corrected (fonts are not evenly spaced). OQ-2 and OQ-9 closed; OQ-12 and OQ-13 added |
 | 0.3 | 2026-12-14 | Issue 20 added (2 disks, 240 indexed articles). Issue profiles introduced (3.3); screen sizes and the executable differ between issues. The `GrapevineHeaders` copy can be stale (5.5) and articles can exist outside the file's table (6). Picture articles specified (`PINF`/`PICS`/`KLIP`, 7.7). Clip selector rule confirmed with slots 2–5. Code `{M` added. OQ-14 to OQ-17 added |
 | 0.4 | 2026-12-14 | Original interface required per issue (13.6, R20–R23); R11 tightened to original control semantics; OQ-1 and OQ-17 marked blocking |
+| 0.5 | 2026-12-14 | `GV21` disassembled (hunk 0, with relocations). Section 9 rewritten from the code, with new tag [C]: font codes are `C`–`N` (not `A`–`L`); `9` = double height and `A` = double width; title fonts located; bytes ≥ 0x80 use Latin-1/CP437 symbol sets; stray braces drop only the `{`; clip orientation bits; column-reset rule; occupancy map. Screen layout from the copper list (12.3). OQ-4, -5, -6, -11, -12, -13 closed; OQ-1 largely answered; OQ-18 added |
 
 ## 1. Scope
 
@@ -42,6 +43,7 @@ Every factual statement about the original format carries one of these tags:
 |---|---|
 | **[V]** | Verified: checked programmatically against every applicable instance in the evidence base (issue 20: 242 articles; issue 21: 214 articles). A statement verified for one issue only says so |
 | **[I]** | Inferred: consistent with all observed data and with the AdItor documentation, but not proven, e.g. by disassembly or emulator observation |
+| **[C]** | From the original code: read directly from the 68000 code of the `GV21` viewer, with hunk-0 addresses cited (e.g. 0x20E4). As firm as [V], but checked against the program rather than the data |
 | **[U]** | Unknown: the field or behaviour exists but its meaning is not established |
 
 Statements tagged [I] or [U] are tracked in section 14. A reader that depends on an [I] statement SHOULD isolate that dependency so it can be corrected.
@@ -453,50 +455,84 @@ All 77 records decode to recognisable images.
 ### 9.1 Encoding
 
 - Bytes are 8-bit, with lines ending in LF (0x0A). The text ends with LF [V]
-- Other control bytes are rare: TAB (0x09) 11 times and CR (0x0D) twice in the whole issue [V]. How they render is [U] (OQ-6)
-- Bytes 0x20–0x7E are printable [V]
-- Bytes ≥ 0x80 outside control codes occur 229 times in issue 21 [V]. The text is ISO-8859-1 as used by AmigaOS. Most common: 0xAF ¯ (100, used as a line-drawing rule), 0xA3 £ (73), 0xA6 ¦ (26). Also seen once to 5 times each: 0x9C, 0xA0, 0xA9, 0xB0, 0xB5, 0xC0, 0xC5, 0xD8, 0xEE, 0xF3, 0xF4, 0xF7, 0xF8, 0xFC
-- The viewer's fonts cover only codes 32–126/127 (11.2), so how bytes ≥ 0x80 are drawn is [U] (OQ-6)
+- The line renderer ends a line at LF **or at any byte below 0x20** (`GV21` 0x2130–0x2140) [C]. TAB (0x09, 11 times in issue 21) and CR (0x0D, twice) therefore cut the rest of their line short [C]
+- Bytes 0x20–0x7E are drawn from the current text font (9.3) [C]
+- Bytes ≥ 0x80 outside control codes are drawn from an **alternative symbol set** of 9-row glyphs (0x254A) [C]:
+  - default set, and after `{B`: ISO-8859-1 for 0xA0–0xFF (0x80–0x9F are placeholder glyphs). Table at hunk 2 + 0xF08E, 128 glyphs × 18 bytes, row *y* in the low byte of word *y*
+  - after `{b`: IBM PC code page 437. Table at hunk 2 + 0xF98E, same layout
+  - unlike text glyphs, symbol glyphs use all 9 rows of the cell
+- Issue 21 has 229 such bytes [V]: mostly 0xAF ¯ (100, used as a line-drawing rule), 0xA3 £ (73) and 0xA6 ¦ (26)
 
-### 9.2 Lines and pages
+### 9.2 Lines, columns and pages
 
-- The text is a sequence of lines. Line index *k* starts at 0
-- A **page** shows 44 consecutive lines as **2 columns of 22 lines**. Lines 44*p* … 44*p* + 21 form the left column of page *p*; lines 44*p* + 22 … 44*p* + 43 form the right column [I]. Supporting evidence:
-  - AdItor imports at most 22 lines per advert
-  - The Help article says print-outs match the screen in "2 columns"
-  - Lines 22–27 are blank in 205 of issue 21's 214 articles and 234 of issue 20's 240 (see below)
-  - *m0* + 1 is a multiple of 44 in 184 of 214 (issue 21) and 213 of 240 (issue 20)
-- Each column is 40 character cells wide, 8 pixels per cell. The page is a 640-pixel hires bitmap, 80 cells across, with the right column starting at cell 40 [I]. Body text wraps at about 38 characters [V]
-- A line that is longer than its column's 40 cells keeps going into the next column's cells on the same screen row. Titles use this on line 0 [V for content; I for rendering]. That is why articles leave lines 22–27 blank: the right column's first 6 rows sit beside the full-width title rows 0–5 [V]
-- No line is wider than 80 cells once codes are removed, except 5 lines in *Advert Editor Adverts* (81–116 cells, all ASCII art that is heavy with codes) [V]
+Page geometry [C]:
+
+- The page bitmap is 640 × 205 pixels, 3 bitplanes (80 bytes per row; planes 0x4010 apart; hunk 1 + 0xA90). Its palette is the article's 8 colours (7.4, 7.6)
+- A page shows 44 consecutive lines as 2 columns of 22. The text pointer runs straight on from the left column into the right column (0x3DAA–0x3DC6): lines 44*p* … 44*p* + 21 form the left column, lines 44*p* + 22 … 44*p* + 43 the right [C]
+- Text line *r* (0–21) of a column starts at bitmap row **3 + 9*r***. Normal glyphs occupy rows 0–7 of the 9-row cell and row 8 is cleared (0x23DA–0x2548) [C]
+- The left column starts at x = 0 (cell 0), the right column at x = 320 (cell 40). Cells are 8 pixels wide and byte-aligned [C]
+- Each column is drawn by a separate call of the line renderer (0x20E4). That call resets the state at the start of **each column**: colour 1, font `C`, symbol set `B`, and the clip list (0x20E4–0x2126) [C]
+- An **occupancy map** of 22 lines × 80 cells (hunk 3 + 0xFE), shared by both columns, records cells already drawn. The left column uses cells 0–39 of each line and the right column cells 40–79. Before drawing, a glyph checks its cell(s); if any is taken, nothing is drawn [C]
+- Consequences [C]:
+  - a left-column line longer than 40 cells continues into the right column's cells on the same row; the right column's own text in those cells is then suppressed. This is how full-width titles work, and why articles leave lines 22–27 blank (blank in 205 of issue 21's 214 articles, 234 of issue 20's 240) [V]
+  - enlarged glyphs (9.3) reserve every cell they cover, so text typed into those cells is hidden
 - Page count *P* = ⌈max(*m0* + 1, line count) / 44⌉ [I] (OQ-3)
-- Cells are 8 × 8 pixels, so a column is 176 pixels tall [I]
 
-### 9.3 Control codes
+### 9.3 Control codes [C]
 
-A control code is `{` (0x7B) followed by exactly one selector byte, whatever that byte is. Codes take up no cells [I]. A literal `{` cannot be represented [I].
+A control code is `{` (0x7B) followed by one selector byte (dispatcher at 0x2144–0x22FE). The codes follow AdItor's function keys: F1–F7 → `1`–`7`, F9 → `9`, F10 → `A` (hex 10).
 
-Writers who used braces as ordinary punctuation produced unintended codes [V]:
-- `{thats on less that 10 nodes be real!}` (*Skid Row – The Truth*)
-- `{RAH}` (*Ski Laptop*)
-- `}} Local BBS Events {{` (*Welcome to the FidoNet Olympics*)
-- issue 20: `{also known as Superman}`, `[{-------`, `{{15485863, 1}`, `[]{}#@`
+| Selector | Effect | Scope |
+|---|---|---|
+| `1`–`7` | Ink colour 1–7. Each bit of the colour number decides whether the glyph is written into plane 0, 1 or 2; unset planes are cleared in that cell, so the cell background is always colour 0 | Until changed; resets to 1 at the start of each column |
+| `9` | Toggle **double height** (AdItor F9): glyphs 8 × 18 from a strip font at hunk 2 + 0x4AA8 (96 bytes per row, 18 rows; byte offset *c* − 0x20). Reserves the cell and the cell below. Spaces are not drawn | Toggle; cleared at the start of each line |
+| `A` | Toggle **double width** (AdItor F10): glyphs 16 pixels wide from a strip font at hunk 2 + 0x5168 (192 bytes per row; 2 bytes per glyph); with `9` also set, from hunk 2 + 0x5D68 (double width and height). Reserves 2 cells (4 with `9`) | Toggle; cleared at the start of each line |
+| `O` | Toggle the **4 × 4-cell title font**: glyphs 32 × 36, 4 bytes per glyph per row, strips at hunk 2 + 0x6968 (codes below `P`) and 0x8468 (`P` and above). Reserves 4 × 4 cells | Toggle; cleared at line start, with a 3-bit carry so the following lines know the glyph is still extending |
+| `P` | Toggle the **8 × 7-cell title font**: glyphs 64 × 63. Digits from hunk 2 + 0xDBF8 (row stride 80), capitals A–Z from 0xA0E8 (row stride 240); other characters are not drawn. Reserves 8 × 7 cells | Toggle; cleared at line start, with a 6-bit carry |
+| `B` / `b` | Select the symbol set for bytes ≥ 0x80: `B` ISO-8859-1 (default), `b` code page 437 (9.1) | Until changed; resets to `B` per column |
+| `C`–`N` | Select text font 0–11 (11.2): `C` = 0 (standard, hunk 2 + 0x318), `D` = 1 (italic), … `N` = 11 | Until changed; resets to `C` per column |
+| `j` | Clip marker. A following `{` + byte ≥ 0x80 places a clip (9.4) | n/a |
+| `0` | Parses `}}` and 3 digits (0x38D6). Never used in issues 20 and 21; purpose [U] (OQ-18) | n/a |
+| anything else | The `{` is dropped and the selector byte is drawn as an ordinary character | n/a |
 
-Whether the original viewer dropped those characters is [U] (OQ-13). The table below covers the intended selectors.
+Further rules [C]:
+- `}` is drawn as `:` while the viewer is in a mode flagged at hunk 3 + 0x1E2C (OQ-18); otherwise as `}`
+- `{A`, `{9`, `{O` and `{P` call a look-ahead (0x1D3C) that skips spaces and codes to the next printable character on the line
+- Stray braces written as punctuation therefore lose only the `{`: `{thats … }` displays as `thats … }`, `{RAH}` as `RAH}`, and `{{` as `{` (OQ-13 resolved)
 
-| Selector | Effect | Scope | Status |
-|---|---|---|---|
-| `1`–`6` | Set ink to palette colour 1–6 | Until the next colour code; carries across lines | [I] (AdItor F1–F6; usage) |
-| `7` | Set ink to colour 7, which flashes (7.4) | As above | [I] (AdItor; used for arrows such as `--->` in *Black Box Symposium Invitation*) |
-| `8` | Double height | Until end of line | [I] (AdItor F9). Never used in issue 21 |
-| `9` | Double width | Until end of line | [I] (AdItor F10) |
-| `A`–`L` | Select 8 × 8 font 0–11 (A = standard, B = italic) | Until the next font code; carries across lines | [I] (AdItor Shift-F1) |
-| `O` | 4 × 4-cell title font | Until the next font code | [I]: each letter is followed by 3 spaces (`{OS   {PE…`) |
-| `P` | 8 × 7-cell title font | Until the next font code | [I]: each letter is followed by 7 spaces (`{P{1M       U       S       I       C`) |
-| `M`, `N`, `b` | Unknown, possibly further fonts | | [U] (OQ-12). `M` appears 16 times in issue 20 (e.g. before section headings); `N` 14 times in issue 21 ASCII-art logos and 21 in issue 20; `b` 2 and 9 times |
-| `j` | Place a clip: the next 2 bytes are `{` and a slot selector *s* ≥ 0x80 | At this cell | [I] (9.4) |
+Observed counts are in 9.6.
 
-Counts across issue 21 [V] (issue 20 counts follow the table):
+### 9.4 Clips [C]
+
+- `{j{s` with *s* ≥ 0x80 places the clip named in `CLIP` slot (*s* − 0x80) mod 32 (0x1DC8–0x1DDA)
+- Bits 5–6 of *s* choose the orientation (0x1E30–0x1E5A):
+
+| *s* | Orientation |
+|---|---|
+| 0x80–0x9F | as stored |
+| 0xA0–0xBF | mirrored left–right (bytes reversed through the bit-reversal table at hunk 2 + 0x102A2) |
+| 0xC0–0xDF | upside down |
+| 0xE0–0xFF | rotated 180° (both) |
+
+- Clips are drawn after both columns' text (0x3DCA) and ORed into the bitplanes selected by the colour in effect at the clip code, so clear pixels are transparent and ink pixels combine with text underneath
+- The clip's top-left is the cell of the code, at the top row of that text line
+- Clips are cut off so they don't extend below text row 197 of the page (0x1EB0)
+- Usage in the data: issue 21 has 0x80 (29), 0x81 (4), 0xA0 (2); issue 20 has 0x80 (73), 0x81 (4), 0x82–0x84 (1 each), 0x85 (2), 0xA0 (1). Every one names a non-empty slot whose file exists in the ClipStore [V]. Authors leave blank lines and spaces under clips; the renderer MUST NOT reflow text around them
+- When colour is switched off (12.2), clips are not drawn [V, Help text]
+
+### 9.5 Reference: AdItor key assignments [V, from AdItor.doc]
+
+| Key | Function |
+|---|---|
+| F1–F7 | Colour 1–7 |
+| F9 / F10 | Double height / double width |
+| Shift-F1 | Font menu, fonts A–L, all 8 × 8 |
+| Shift-F2 / F3 / F4 | Amiga alt-symbol codes / PC alt-symbol codes / insert alt symbol |
+| Shift-F9 / Shift-F10 | 4 × 4-cell / 8 × 7-cell title fonts |
+
+### 9.6 Control-code counts [V]
+
+Issue 21:
 
 | Selector | Count | Selector | Count | Selector | Count |
 |---|---|---|---|---|---|
@@ -511,35 +547,6 @@ Counts across issue 21 [V] (issue 20 counts follow the table):
 | | | `O`, `N`, `P` | 15, 14, 11 | | |
 
 Issue 20 [V]: `1` 3,069; `3` 2,941; `2` 2,243; `4` 1,615; `5` 1,138; `9` 673; `A` 614; `6` 496; `C` 235; `D` 109; `E` 86; `j` 83; `H` 68; `J` 52; `7` 47; `F` 43; `K` 31; `O` 30; `N` 21; `P` 19; `L` 18; `I` 17; `M` 16; `G` 11; `B` and `b` 9 each. Stray selectors (space, `-`, `a`, `{`, `}`) occur once each.
-
-Enlarged glyphs (`8`, `9` and the AdItor title fonts) are drawn starting at their own cell and spill into the following cells, rightwards and/or downwards. Those cells MUST contain spaces in the source text:
-- double width: 1 space after each letter
-- 4 × 4-cell title font: 3 spaces
-- 8 × 7-cell title font: 7 spaces
-
-[I] (AdItor documentation; titles such as `G R A P E V I N E` fit 80 cells only under this rule). Where the title-font glyphs are stored is [U] (OQ-5).
-
-### 9.4 Clip placement [I]
-
-- `{j{s}` with 0x80 ≤ *s* ≤ 0x97 places the clip named in `CLIP` slot *s* − 0x80
-- Evidence: issue 21 has 35 clip codes: 0x80 (29), 0x81 (4) and 0xA0 (2). Issue 20 has 83: 0x80 (73), 0x81 (4), 0x82 to 0x84 (1 each), 0x85 (2) and 0xA0 (1). In both issues every one points at a non-empty slot whose file exists in the ClipStore [V]. Slots 2–5 confirm the *s* − 0x80 rule
-- Selector 0xA0 occurs twice, both times with `FIST3.GPK` in slot 0:
-  - *Grapevine 21 Editorial*: at the right end of the title line, with 0x80 at the left end
-  - *LSD – Too Good For Vowels*: at column 27, the line after a 0x80 at column 2
-- Bit 0x20 is assumed to mean *mirror horizontally* [U] (OQ-4)
-- The clip's top-left corner is at the top-left of the code's cell. Ink pixels are drawn in the current colour; clear pixels are transparent [I]
-- Authors leave blank lines and spaces under and beside a clip (e.g. 11 blank lines after the 98-pixel `FIST2.GPK`) [V]. The renderer MUST NOT reflow text around clips
-- When colour is switched off (12.2), clips are not drawn [V, Help text]
-
-### 9.5 Reference: AdItor key assignments [V, from AdItor.doc]
-
-| Key | Function |
-|---|---|
-| F1–F7 | Colour 1–7 |
-| F9 / F10 | Double height / double width |
-| Shift-F1 | Font menu, fonts A–L, all 8 × 8 |
-| Shift-F2 / F3 / F4 | Amiga alt-symbol codes / PC alt-symbol codes / insert alt symbol |
-| Shift-F9 / Shift-F10 | 4 × 4-cell / 8 × 7-cell title fonts |
 
 ## 10. GrapevineStuff
 
@@ -619,7 +626,7 @@ file offset = 143,645 + 16 × (S_f + c − 32) + 2 y
 - Glyphs 1–31, and from 1183 onwards, are not text fonts: they look like large title-font fragments and other graphics [U] (OQ-5)
 
 - Font 0 is a Topaz-style sans-serif and font 1 is italic, matching AdItor's "A standard, B italic" [V by inspection]
-- That selector `A` + *f* maps to font *f* is [I]
+- Selector `C` + *f* selects font *f* (`C` = font 0 … `N` = font 11): the font pointers loaded by the dispatcher (0x21C8–0x22A8) are exactly the start glyphs in the table above [C]
 - Some fonts replace codes 0x5B–0x60 with symbols such as £ and arrows [V by inspection]
 
 ### 11.3 Other embedded data (issue 21)
@@ -667,6 +674,28 @@ This section comes from the in-magazine *Help!* article [V as documentation; I a
 - **Quit** (F10)
 - **Errors**: a read/write error returns to the index. Missing disks bring up "PLEASE INSERT GRAPEVINE ISSUE 21 DISK #n IN ANY DRIVE"
 
+### 12.3 Screen layout [C]
+
+The viewer drives the display with its own copper lists (`GV21` hunk 1). Display window: DIWSTRT 0x2C79, DIWSTOP 0x2DD7, i.e. PAL lines 44–300.
+
+**Main viewer screen** (copper list at hunk 1 + 0x0000, set up at 0x021C–0x0396):
+
+| PAL lines | Band | Mode | Bitmap source |
+|---|---|---|---|
+| 40–41 | Separator bars | Colour changes only | n/a |
+| 44–55 | Status strip | Hires 640 px, 1 bitplane | hunk 1 + 0x688 (80 bytes per row) |
+| 56 | Gap | Bitplanes off | n/a |
+| 57–261 | Page | Hires 640 px, 3 bitplanes (8 colours, the article palette) | hunk 1 + 0xA90, planes 0x4010 apart (640 × 205) |
+| 262 | Gap | Bitplanes off | n/a |
+| 263–300 | Control panel | Lores 320 px, 5 bitplanes (32 colours) | Selected by panel number (hunk 3 + 0x1E4C) from the pointer table at hunk 1 + 0x15C10; planes 0x5F0 apart (320 × 38) |
+
+- The panel band has its own 32-colour palette, set by the copper on line 262 (colours 1–15 and 20–31 are constants in the copper list; the remaining entries are set by code)
+- The mouse pointer is sprite 0, from the pointer at hunk 2 + 0x103A2
+- Small panel indicators (9 rows × 16 pixels, 5 planes) are copied into the panel at fixed offsets by 0x3B5A–0x3C4E, e.g. to show page-arrow and music states
+- Index screen: lines are highlighted by inverting 9 full-width rows at page row 3 + 9*r* − 1 when the mouse is over line *r* (0x39AE–0x3AE2). The mouse-to-line mapping is (*y* − 3 − 0x38) / 9
+
+**Intro screens** (copper list at hunk 1 + 0x0238, installed at 0x01FC): lores 320 × 256, 5 bitplanes, from hunk 1 + 0xAD0 with planes 0x2800 apart. This matches issue 20's screens directly; issue 21's two hires screens (10.2) imply a variant setup [I].
+
 ## 13. Web recreation requirements
 
 ### 13.1 Architecture
@@ -688,13 +717,13 @@ This section comes from the in-magazine *Help!* article [V as documentation; I a
 
 ### 13.2 Rendering
 
-- **R6** Pages MUST be drawn on a 640 × 176-pixel (or larger) cell grid per 9.2, using the extracted fonts at their native 8 × 8 size. They MUST be scaled by whole-number factors only, with nearest-neighbour sampling
+- **R6** Pages MUST be drawn on the 640 × 205 page bitmap of 9.2 (3 bitplanes, lines 9 pixels apart, starting at row 3), using the extracted glyphs at native size. The whole screen (12.3) MUST be scaled by whole numbers with nearest-neighbour sampling
 - **R7** Each page's palette MUST be its `LOCL` page palette if it has one (7.6), and otherwise the article's `PALT` set A. Only colour 7 flashes; the other colours MUST stay fixed even where set B differs (7.4). Colour 7 MUST flash:
   - with `PALT`: between A7 and B7
   - with a page palette: between that palette's colours 7 and 0, until OQ-2 is resolved
 
   The flash period SHOULD be about 0.5 s until OQ-7 is resolved
-- **R8** Control codes MUST be handled per 9.3. Unrecognised selectors MUST be zero-width and logged
+- **R8** Control codes MUST be handled exactly as 9.3 describes, including the per-column reset, per-line toggles, the occupancy map, and drawing an unrecognised selector as an ordinary character
 - **R9** Clips MUST be drawn per 9.4 and MUST NOT affect text layout
 - **R10** "Colour off" MUST draw all text in colour 1 and hide clips
 
@@ -727,23 +756,24 @@ This section comes from the in-magazine *Help!* article [V as documentation; I a
 
 | ID | Question | Resolve by |
 |---|---|---|
-| OQ-1 | Exact screen layout: text area position, title banner, control panels and their states, status line, index screen, requesters. **Blocking for R20** | No emulator or hardware available (decided 2026-12-14). Derive it from the viewer's copper list and drawing code; AROS-ROM emulation as an optional cross-check |
+| OQ-1 | Exact screen layout. *Largely answered in 0.5 from the copper list (12.3).* Still open: the status-strip contents and layout, the index-screen layout, requester layouts | Further code analysis of the drawing routines |
 | OQ-2 | *Partly resolved in 0.2: `LOCL` is a per-page palette table (7.6).* Still open: the role of bytes 16–31 of each palette slot (a flash set?), and how colour 7 flashes on such pages | Disassembly; emulator, *Advert Editor Adverts* |
 | OQ-3 | Page count when `m0` and the text's line count disagree; whether trailing blank pages are shown | Emulator ("Page *x* of *y*") |
-| OQ-4 | Clip selector bits above the slot number (0xA0) | Emulator, Editorial page 1 |
-| OQ-5 | Glyph layout of the 4 × 4 and 8 × 7 title fonts (codes `O` and `P`, 9.3) in hunk 2; the meaning of glyphs 1–31 and 1183 onwards | Disassembly; AdItor experiments |
-| OQ-6 | Rendering of bytes ≥ 0x80 (229 in issue 21: ¯ £ ¦ …), TAB and CR, and the alt-symbol modes | Disassembly; emulator |
+| OQ-4 | *Resolved in 0.5 (9.4):* bits 5–6 of the clip selector give mirror / flip / both | n/a |
+| OQ-5 | *Largely resolved in 0.5 (9.3):* title-font strips located. Still open: exact row strides of the double-width and `O` strips, to be confirmed by rendering | Render the strips |
+| OQ-6 | *Resolved in 0.5 (9.1):* bytes ≥ 0x80 use the Latin-1 or CP437 symbol sets; control bytes below 0x20 end the line | n/a |
 | OQ-7 | Flash rate of colour 7 | Emulator |
 | OQ-8 | `MISC` fields `m1` (always 0) and `m2` (0, or 255 once) | Disassembly |
 | OQ-9 | *Resolved in 0.2/0.3:* every article is a GART container. Adverts are text pages with per-page palettes; pictures use `PINF`/`PICS` (7.7). Why the viewer has IFF ILBM parsing (the screens are raw, pictures are `KLIP`) is still unexplained; possibly for the print/save-graphics function | Disassembly |
 | OQ-10 | Index numbering base (0 or 1) and how the 2 sections are presented | Emulator |
-| OQ-11 | Whether codes `A`–`L` map in order onto the 12 fonts in 11.2 | Emulator; compare rendered glyphs |
-| OQ-12 | Meaning of selectors `M`, `N` and `b` (possibly fonts beyond L) | Emulator: issue 21 *Advert Editor Adverts*; issue 20 *Noahs Ark Found* |
-| OQ-13 | Whether the viewer drops stray `{x` pairs from ordinary braces in text (9.3), and whether `{{` has a special meaning | Emulator, *Welcome to the FidoNet Olympics* |
+| OQ-11 | *Resolved in 0.5:* fonts are selected by `C`–`N`, not `A`–`L` | n/a |
+| OQ-12 | *Resolved in 0.5:* `M` and `N` are fonts 10 and 11; `b` selects the CP437 symbol set | n/a |
+| OQ-13 | *Resolved in 0.5:* only the `{` is dropped; the selector is drawn as an ordinary character | n/a |
 | OQ-14 | How picture pages are shown: the meaning of `PINF` keys 0, 2, 4, 6; low resolution in a high-resolution page; page count | Emulator, issue 20 *Checkmate: part 1* |
 | OQ-15 | High byte of the `KLIP` mode word (0x4C) | More picture samples; disassembly |
 | OQ-16 | Whether the issue 20 viewer listed or loaded the 2 articles that are missing from the file's own table (5.5) | Emulator, issue 20 index, end of section 2 |
 | OQ-17 | Cruncher used for `GV20`, and font/panel locations once it is decrunched. **Blocking for R21 on issue 20** | Identify the stub; decrunch; or run it in an emulator and dump memory |
+| OQ-18 | Purpose of `{0` (parses `}}` + 3 digits; unused in issues 20–21) and of the mode at hunk 3 + 0x1E2C that turns `}` into `:` | Code analysis |
 
 ## 15. Reference implementation (non-normative)
 

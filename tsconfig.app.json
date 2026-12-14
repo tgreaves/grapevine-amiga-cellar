@@ -2,11 +2,14 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noUncheckedIndexedAccess": false,
-    "types": []
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "src/render/**/*.ts",
     "src/exe/**/*.ts",
-    "src/app/**/*.ts"
+    "src/app/**/*.ts",
+    "test/app/**/*.ts"
   ]
 }

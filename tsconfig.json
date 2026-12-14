@@ -24,5 +24,8 @@
     "src/core/**/*.ts",
     "test/**/*.ts",
     "vite.config.ts"
+  ],
+  "exclude": [
+    "test/app/**"
   ]
 }

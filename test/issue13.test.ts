@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { adf } from './helpers.js';
 import { loadIssue, GRAPEVINE_13 } from '../src/core/index.js';
-import { loadViewer } from '../src/exe/viewer.js';
 
 // Issue 13 (05-12-92): the older generation, TXT!/GFX! records (SPEC 7.8).
 describe('issue 13', () => {
@@ -22,9 +21,4 @@ describe('issue 13', () => {
     expect(issue.modules.map((m) => m.load().title)).toEqual(['grapevine-xmas92.1', 'tubular bells.gv13', 'winter warmth']);
   });
 
-  test('gv13 unpacks with the LZ decruncher (4 sized hunks + BSS)', () => {
-    const v = loadViewer(issue.executable.bytes);
-    expect(v.crunched).toBe(true);
-    expect(v.hunks.slice(0, 4).map((h) => h.length)).toEqual([0x14c8 * 4, 0x6523 * 4, 0x3e4e * 4, 0x2eb7 * 4]);
-  });
 });

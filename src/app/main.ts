@@ -741,7 +741,7 @@ function applySize(): void {
   let scale = Number(choice);
   if (choice === 'fit') {
     const room = (canvas.parentElement?.clientWidth ?? window.innerWidth) - 8;
-    const free = window.innerHeight - canvas.getBoundingClientRect().top - 16;
+    const free = window.innerHeight - (canvas.getBoundingClientRect().top + window.scrollY) - 16;
     scale = Math.max(1, Math.min(Math.floor(room / SCREEN_WIDTH), Math.floor(free / (SCREEN_HEIGHT * PIXEL_ASPECT))));
   }
   canvas.style.width = `${SCREEN_WIDTH * scale}px`;

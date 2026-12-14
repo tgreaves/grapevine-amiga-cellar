@@ -11,10 +11,8 @@ import { GrapevineFormatError } from './errors.js';
 import { decrunch } from './powerpacker.js';
 import { MAX_TEXT_LENGTH, type GartArticle, type PictureEntry } from './gart.js';
 
-/** Width × height of a GFX! picture: 320 × 200 lores, 40 bytes per row. */
-export const GFX_WIDTH = 320;
+/** A GFX! picture is 200 rows, 320 lores or 640 hires pixels wide. */
 export const GFX_HEIGHT = 200;
-const GFX_PLANE = (GFX_WIDTH / 8) * GFX_HEIGHT;
 const GFX_HEADER = 4 + 64;
 
 export function isOldRecord(b: Uint8Array): boolean {
@@ -56,22 +54,26 @@ export function parseOldRecord(record: Uint8Array, where = 'article'): GartArtic
     const off = u32(record, 6 + 8 * i, where);
     const len = u32(record, 10 + 8 * i, where);
     const w = `${where} picture ${i}`;
-    const raw = decrunch(slice(record, off, len, w), { where: w, maxLength: GFX_HEADER + 8 * GFX_PLANE });
+    const raw = decrunch(slice(record, off, len, w), { where: w, maxLength: GFX_HEADER + 6 * 16000 });
+    // u16 planes, u16 hires flag, 32 colours, then the planes (gv13 0x304E, SPEC 7.8).
     const depth = u16(raw, 0, w);
-    if (depth < 1 || depth > 5) throw new GrapevineFormatError(w, `implausible plane count ${depth}`, 0);
-    if (raw.length < GFX_HEADER + depth * GFX_PLANE) throw new GrapevineFormatError(w, `unpacked to ${raw.length} bytes, ${depth} planes need ${GFX_HEADER + depth * GFX_PLANE}`);
+    const hires = u16(raw, 2, w);
+    if (depth < 1 || depth > 6 || hires > 1) throw new GrapevineFormatError(w, `implausible header: ${depth} planes, hires ${hires}`, 0);
+    const width = hires ? 640 : 320;
+    const plane = (width / 8) * GFX_HEIGHT;
+    if (raw.length < GFX_HEADER + depth * plane) throw new GrapevineFormatError(w, `unpacked to ${raw.length} bytes, ${depth} planes need ${GFX_HEADER + depth * plane}`);
     pictures.push({
       key: i,
       offset: off,
       picture: {
-        width: GFX_WIDTH,
+        width,
         height: GFX_HEIGHT,
         depth,
-        mode: u16(raw, 2, w),
+        mode: hires,
         palette: u16Array(raw, 4, 32, w),
-        planes: raw.slice(GFX_HEADER, GFX_HEADER + depth * GFX_PLANE),
+        planes: raw.slice(GFX_HEADER, GFX_HEADER + depth * plane),
         f: raw.length,
-        leftover: raw.length - GFX_HEADER - depth * GFX_PLANE,
+        leftover: raw.length - GFX_HEADER - depth * plane,
         overrun: 0,
       },
     });

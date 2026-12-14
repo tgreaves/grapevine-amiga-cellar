@@ -12,7 +12,12 @@ describe('issue 13', () => {
     expect(all.filter((a) => a.variant === 'txt').length).toBe(382);
     const gfx = all.filter((a) => a.variant === 'gfx');
     expect(gfx.length).toBe(9);
-    for (const g of gfx) for (const p of g.pictures!) expect(p.picture.planes.length).toBe(p.picture.depth * 8000);
+    const sizes = new Set<string>();
+    for (const g of gfx) for (const p of g.pictures!) {
+      expect(p.picture.planes.length).toBe(p.picture.depth * (p.picture.width / 8) * 200);
+      sizes.add(`${p.picture.width}x${p.picture.depth}`);
+    }
+    expect([...sizes].sort()).toEqual(['320x2', '320x4', '640x2', '640x4']);
   });
 
   test('no clips, three lores screens, three modules', () => {

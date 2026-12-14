@@ -12,9 +12,27 @@ export interface ViewerProgram {
   crunched: boolean;
 }
 
+export type RequesterName =
+  | 'music' | 'goto' | 'quit' | 'output' | 'saving' | 'printing'
+  | 'continueSearch' | 'searching' | 'search' | 'notFound' | 'message';
+
+/**
+ * Code offsets (hunk 0, identical in GV20 and GV21) of the address operands
+ * that point at each requester definition and at the tile sheet (SPEC 12.6).
+ */
+const REQUESTER_OPERANDS: Record<RequesterName, number> = {
+  music: 0x0e4a, goto: 0x10a6, quit: 0x116e, output: 0x41b4, saving: 0x43a2, printing: 0x43b8,
+  continueSearch: 0x50e6, searching: 0x50f8, search: 0x510e, notFound: 0x517a, message: 0x747a,
+};
+const TILE_SHEET_OPERAND = 0x7a5e;
+
 export interface ViewerAssets {
   h1: Uint8Array;
   h2: Uint8Array;
+  h3: Uint8Array;
+  /** Requester definitions (hunk 3 offsets) and their tile sheet. */
+  requesters: Record<RequesterName, number>;
+  tiles: number;
   /** Offsets of the two control panels in hunk 1. */
   panels: [number, number];
   /** Panel-band palette (32 colours) with colour 0 to be replaced by the page background. */
@@ -104,7 +122,19 @@ export function viewerAssets(file: Uint8Array): ViewerAssets {
   if (self.length !== 2) throw new Error(`viewer: expected 2 panel pointers, found ${self.length}`);
   const dv1 = new DataView(h1.buffer, h1.byteOffset, h1.byteLength);
   const panels: [number, number] = [dv1.getUint32(self[0]), dv1.getUint32(self[1])];
-  return { h1, h2, panels, panelPalette: panelPaletteFromCopper(h1), indexGart: gartAt(h2, INDEX_GART) };
+  const h0 = hunks[0]!;
+  const h3 = hunks[3];
+  if (!h3) throw new Error('viewer: missing hunk 3');
+  const dv0 = new DataView(h0.buffer, h0.byteOffset, h0.byteLength);
+  const requesters = Object.fromEntries(
+    Object.entries(REQUESTER_OPERANDS).map(([name, off]) => [name, dv0.getUint32(off)]),
+  ) as Record<RequesterName, number>;
+  return {
+    h1, h2, h3, panels, requesters,
+    tiles: dv0.getUint32(TILE_SHEET_OPERAND),
+    panelPalette: panelPaletteFromCopper(h1),
+    indexGart: gartAt(h2, INDEX_GART),
+  };
 }
 
 /** Panel colours: the MOVEs after the copper WAIT for line 262 (v=6, mask 0xFF00). */

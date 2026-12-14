@@ -4,6 +4,7 @@
  * pixels wide; lores bands are pixel-doubled horizontally.
  */
 import { BYTES_PER_ROW, PAGE_HEIGHT, PAGE_WIDTH, PLANE_SIZE, type PageBitmap } from './page.js';
+import { REQ_ROWS, requesterPixel, type RequesterView } from './requester.js';
 
 export const SCREEN_FIRST_LINE = 40;
 export const SCREEN_LAST_LINE = 300;
@@ -33,7 +34,10 @@ export interface ScreenInput {
   h1: Uint8Array; // GV21 hunk 1
   h2: Uint8Array; // GV21 hunk 2
   page?: PageBitmap; // text page, or…
-  picture?: PicturePage; // …a picture page
+  picture?: PicturePage; // …a picture page, or…
+  requester?: RequesterView; // …a requester screen (palette: REQUESTER_PALETTE)
+  /** Status-strip text colour; fades up to 0xFFF (SPEC 12.5). */
+  statusInk?: number;
   palette: number[]; // 8 page colours, 0x0RGB
   flashOn: boolean; // colour 7 shown (true) or swapped for colour 0 (false)
   colourOff: boolean; // F6: page drawn with 1 bitplane (SPEC 12.2)
@@ -82,7 +86,7 @@ export function composeScreen(input: ScreenInput): Uint8ClampedArray<ArrayBuffer
     const row = line - STRIP_FIRST;
     for (let x = 0; x < SCREEN_WIDTH; x++) {
       const on = row >= 0 && row < STRIP_ROWS && line < 56 && (strip[row * BYTES_PER_ROW + (x >> 3)] >> (7 - (x & 7))) & 1;
-      put(line, x, on ? 0xfff : c0);
+      put(line, x, on ? (input.statusInk ?? 0xfff) : c0);
     }
   }
 
@@ -91,6 +95,10 @@ export function composeScreen(input: ScreenInput): Uint8ClampedArray<ArrayBuffer
     const line = PAGE_FIRST + r;
     if (input.picture) {
       drawPictureRow(r, line);
+      continue;
+    }
+    if (input.requester) {
+      for (let x = 0; x < PAGE_WIDTH; x++) put(line, x, r < REQ_ROWS ? input.palette[requesterPixel(input.requester, x, r)]! : bg);
       continue;
     }
     for (let x = 0; x < PAGE_WIDTH; x++) {

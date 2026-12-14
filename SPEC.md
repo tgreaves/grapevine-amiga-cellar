@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | SPEC.md, grapevine-amiga-cellar project |
-| **Version** | 0.8 (draft) |
+| **Version** | 0.9 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |
 | **Evidence base** | Both issues complete. Issue 20: `adf/grapevine20-1.adf`, SHA-256 `ca4fd3d1ad86bfee9866fb84075793114a94cc8397a800b8d74cc56f4b5fbe85`; `adf/grapevine20-2.adf`, SHA-256 `2d27f85df28e3f162248bd7642bea572c3e54acd26e8f01f50f658ce03f70032`. Issue 21, disk 1: `adf/grapevine21-1.adf`, SHA-256 `8be0177bca2259a7951c41df4b6e5894a7b97e3f81261ac7baf9c02c7a3d5c83`. Disk 2: `adf/grapevine21-2.adf`, SHA-256 `bcea6d390b5c0f7c16cd956ed7af7c581e3ef9e97cc493d83722a98ccbf72d11` |
@@ -20,6 +20,7 @@
 | 0.6 | 2026-12-14 | From the code: the index is a pre-built `GART` article embedded in `GV21` (12.4); `{0` is the index link code; control panels, hit areas, status strip and its colours (12.3, 12.5); colour 7 flashes against colour 0 every 41 frames, not against `PALT` set B (7.4); `KLIP` mode byte `L` = lores (7.7). OQ-7, -15, -18 closed |
 | 0.7 | 2026-12-14 | `GV20` decrunched (11.4): same program as `GV21`; per-issue viewer offsets tabulated; issue 20 panels and index confirmed different. OQ-17 closed |
 | 0.8 | 2026-12-14 | Corrections found while building the TypeScript core: uncounted table slots (5.3, 5.5), other PowerPacker offset-width tables (4.1), `LOCL` prefix (7.6), set B exceptions (7.4), RLE overrun (8.3), font offset wording (11.2), missing `HUNK_END` (11.4), and minor wording |
+| 0.9 | 2026-12-14 | Requesters (12.6), index hover highlight (12.4), article-open fades (12.5), intro wait (12.3). OQ-1 closed |
 
 ## 1. Scope
 
@@ -720,7 +721,9 @@ The viewer drives the display with its own copper lists (`GV21` hunk 1). Display
 - The panel band has its own 32-colour palette, set by the copper on line 262 (colours 1–15 and 20–31 are constants in the copper list; the remaining entries are set by code)
 - The mouse pointer is sprite 0, from the pointer at hunk 2 + 0x103A2
 - Small panel indicators (9 rows × 16 pixels, 5 planes) are copied into the panel at fixed offsets by 0x3B5A–0x3C4E, e.g. to show page-arrow and music states
-- Index screen: lines are highlighted by inverting 9 full-width rows at page row 3 + 9*r* − 1 when the mouse is over line *r* (0x39AE–0x3AE2). The mouse-to-line mapping is (*y* − 3 − 0x38) / 9
+- Index screen: the linked line under the mouse is highlighted by inverting bitplane 0 over 9 full-width rows at page row 3 + 9*r* − 1, and un-highlighted when the mouse moves on (0x39AE–0x3AE2). The mouse-to-line mapping is (*y* − 3 − 0x38) / 9
+- Intro screens each wait for a left click or Return (0x1278)
+- When an article opens, the page background steps from the previous article's colour to the new one, then the status text steps from black to 0xFFF in +0x111 steps, one step per two frames (0x4032, 0x4098, 0x5C12–0x5C48)
 
 **Intro screens** (copper list at hunk 1 + 0x0238, installed at 0x01FC): lores 320 × 256, 5 bitplanes, from hunk 1 + 0xAD0 with planes 0x2800 apart. This matches issue 20's screens directly; issue 21's two hires screens (10.2) imply a variant setup [I].
 
@@ -751,6 +754,30 @@ Mouse hit rectangles (mouse x in lores pixels 0–319; y in the viewer's line un
 The page edges and page buttons step one page; with the right mouse button held (POTINP bit 2) they jump to the first or last page.
 
 **Status strip** (12 lines, 1 bitplane, hires, hunk 1 + 0x688): text in font 2 (`E`), drawn at strip row 0. Left: `NNN - <title>` (hunk 2 + 0x12E04); at byte 0x42 (x = 528): `Page NN of NN` (0x392A). Colours (0x40A0–0x40E6, 0x5C2A): strip background = page colour 0 stepped twice towards black; the 1-pixel rules on lines 40 and 55 = page colour 0 stepped four times towards white; strip text fades up to 0xFFF. A step moves each RGB nibble one unit towards the target (0x40EE)
+
+### 12.6 Requesters [C]
+
+Requesters are data: each definition (hunk 3) holds a `u32` pointer to a **box**, a `u32` (unused here), a `u32` pointer to a **text list** and, at +12, a `u16` maximum input length. They are drawn by 0x74E4–0x7D8E:
+
+- The page band becomes a cleared 640 × 200, 3-bitplane screen (planes 0x3E80 apart) with palette `444 FFF 222 888 000 FFF 888 000`; the strip and rules take the matching greys
+- **Box:** `u16` *W*, `u16` *H*, then rows of *W* tile codes; a 0xFF after a row starts the next row half a tile (8 rows) higher; a 0 ends the box. Tiles are 16 × 16, 2 bitplanes, from a 35-tile sheet in hunk 3 (row stride 0x46, plane 1 at +0x460). The box is centred: x byte = ((80 − 2(*W* − 1)) / 2) & ~1, y row = ((0xB9 − 16(*H* − 1)) & ~1) / 2
+- **Tile codes with behaviour:** 0x10/0x11 radio button off/on; 0x15/0x16 checkbox off/ticked; 0x12–0x14 text field (typed text drawn from the field tile + 4 rows + 2 bytes); 0x0A–0x0C button left/middle/right
+- **Text list:** zero-terminated strings, ended by an empty one. Each is centred in the box and drawn into bitplane 2 starting 4 rows below the box top: in font C, 8 rows per line; or, if it starts with 0xBA, in the double-size font (hunk 2 + 0x5D68), 16 rows per line
+
+| Requester | Definition (`GV21` / `GV20`, hunk 3) | Contents |
+|---|---|---|
+| Quit | 0x1181A / 0x11D5A | OK TO QUIT GRAPEVINE? — OK, CANCEL |
+| Music | 0x118E0 / 0x11E20 | SELECT MUSIC — 4 radio buttons (3 tunes; "I have to go now. My giraffe is on fire." = off) — OK |
+| Search | 0x11BC8 / 0x12114 | ENTER TEXT TO FIND — checkbox SEARCH ALL ARTICLES — 24-character field — OK, CANCEL |
+| Go to page | 0x11CB6 / 0x12202 | ENTER PAGE NUMBER — 2-digit field — OK, CANCEL |
+| Message | 0x11D74 / 0x122C0 | ERROR — message line (copied in by 0x7416) — OK |
+| Not found | 0x11EA2 / 0x123EE | Search string not found — OK |
+| Printing / Saving | 0x11FAA, 0x11FBC / 0x124F6, 0x12508 | PRINTING / SAVING ARTICLE — progress bar — CANCEL |
+| Output | 0x120A2 / 0x125EE | OUTPUT ARTICLE — checkboxes CURRENT PAGE ONLY, WRITE TO DISK, SEND FORMFEEDS, CHECK PRINTER READY, PRINT TEXT, PRINT GRAPHICS — CONTINUE, CANCEL |
+| Continue search | 0x1227C / 0x127C8 | OK TO CONTINUE GLOBAL SEARCH? — OK, CANCEL |
+| Searching | 0x12342 / 0x1288E | SEARCHING — progress bar — CANCEL |
+
+The code hunk is identical in both viewers, so a reader finds each definition through the address operand of the instruction that uses it (operands at hunk 0 + 0x0E4A music, 0x10A6 go to page, 0x116E quit, 0x41B4 output, 0x43A2 saving, 0x43B8 printing, 0x50E6 continue, 0x50F8 searching, 0x510E search, 0x517A not found, 0x747A message; tile sheet 0x7A5E).
 
 ## 13. Web recreation requirements
 
@@ -812,7 +839,7 @@ The page edges and page buttons step one page; with the right mouse button held 
 
 | ID | Question | Resolve by |
 |---|---|---|
-| OQ-1 | Exact screen layout. *Largely answered in 0.5 from the copper list (12.3).* Still open: the status-strip contents and layout, the index-screen layout, requester layouts | Further code analysis of the drawing routines |
+| OQ-1 | *Resolved in 0.9:* screen layout, status strip, index and requesters all recovered from the code (12.3–12.6) | n/a |
 | OQ-2 | *Partly resolved in 0.2: `LOCL` is a per-page palette table (7.6).* Still open: the role of bytes 16–31 of each palette slot (a flash set?), and how colour 7 flashes on such pages | Disassembly; emulator, *Advert Editor Adverts* |
 | OQ-3 | Page count when `m0` and the text's line count disagree; whether trailing blank pages are shown | Emulator ("Page *x* of *y*") |
 | OQ-4 | *Resolved in 0.5 (9.4):* bits 5–6 of the clip selector give mirror / flip / both | n/a |

@@ -4,9 +4,10 @@
  * DEVIATIONS.md.
  */
 import { GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
-import { viewerAssets, type ViewerAssets } from '../exe/viewer.js';
+import { viewerAssets, type RequesterName, type ViewerAssets } from '../exe/viewer.js';
+import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../render/requester.js';
 import { pageStarts, renderPage, type PageBitmap } from '../render/page.js';
-import { composeScreen, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, type PicturePage } from '../render/screen.js';
+import { composeScreen, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
 
 const ISSUES: Record<string, { profile: IssueProfile; files: string[] }> = {
@@ -36,7 +37,7 @@ interface Loaded {
   articles: IssueArticle[]; // global numbering: internal n, displayed n + 1
 }
 
-type Prompt = { kind: 'goto' | 'search' | 'number'; text: string } | { kind: 'music' } | null;
+type Prompt = { kind: 'number'; text: string } | null;
 
 const state = {
   loaded: null as Loaded | null,
@@ -50,9 +51,40 @@ const state = {
   selecting: null as number | null, // article pad candidate
   prompt: null as Prompt,
   message: '',
-  search: null as { term: string; article: number } | null,
+  search: null as { term: string; article: number; all: boolean } | null,
   hoverRow: -1, // index line under the mouse (SPEC 12.4)
+  req: null as Req | null, // open requester (SPEC 12.6)
+  /** Fades (SPEC 7.4, 12.5): shown background and status ink, stepped towards their targets. */
+  fadeBg: -1,
+  statusInk: 0xfff,
 };
+const FADE_STEP_MS = 40; // one step per 2 PAL frames (0x4098: two vertical-blank waits)
+let fadeTimer = 0;
+
+/** Starts the article-open fade: background from the old colour to the new, then status text up to white. */
+function startFade(fromBg: number): void {
+  state.fadeBg = fromBg;
+  state.statusInk = 0;
+  window.clearInterval(fadeTimer);
+  fadeTimer = window.setInterval(() => {
+    const art = state.mode === 'viewer' && !state.req ? currentArticle() : null;
+    const target = art ? pagePalette(art)[0]! : state.fadeBg;
+    if (state.fadeBg !== target) state.fadeBg = stepColour(state.fadeBg, target);
+    else if (state.statusInk !== 0xfff) state.statusInk = (state.statusInk + 0x111) & 0xfff;
+    else { window.clearInterval(fadeTimer); state.fadeBg = -1; }
+    draw();
+  }, FADE_STEP_MS);
+}
+
+interface Req {
+  kind: RequesterName;
+  input: string;
+  toggles?: boolean[];
+  texts?: Uint8Array[];
+  ok?: (r: Req) => void;
+  cancel?: () => void;
+}
+let reqView: RequesterView | null = null;
 
 let pageCache: { key: string; bitmap: PageBitmap } | null = null;
 
@@ -174,10 +206,7 @@ const pad = (n: number, w: number) => String(Math.max(0, n)).padStart(w, '0');
 
 function statusLeft(): string {
   const p = state.prompt;
-  if (p?.kind === 'goto') return `Goto page: ${p.text}_`;
-  if (p?.kind === 'search') return `Search for: ${p.text}_`;
   if (p?.kind === 'number') return `${p.text}_`;
-  if (p?.kind === 'music') return `Music: 1 - 3, 0 = off`;
   if (state.message) return state.message;
   const n = state.selecting ?? state.current;
   if (state.selecting !== null && !state.loaded!.articles[n]) return 'No such article';
@@ -190,6 +219,7 @@ function draw(): void {
   const L = state.loaded;
   if (!L) return;
   if (state.mode === 'intro') return drawIntro();
+  if (state.req) return drawRequester();
   const art = currentArticle();
   if (!art) {
     state.message = 'No such article';
@@ -205,7 +235,8 @@ function draw(): void {
     h2: L.assets.h2,
     page,
     picture,
-    palette: pagePalette(art),
+    palette: state.fadeBg >= 0 ? [state.fadeBg, ...pagePalette(art).slice(1)] : pagePalette(art),
+    statusInk: state.statusInk,
     flashOn: state.flashOn,
     colourOff: state.colourOff,
     panel: state.panel,
@@ -229,6 +260,21 @@ function withHighlight(bm: PageBitmap): PageBitmap {
   const top = 3 + 9 * r - 1;
   for (let y = top; y < top + 9; y++) for (let x = 0; x < 80; x++) plane0[y * 80 + x] = plane0[y * 80 + x]! ^ 0xff;
   return { ...bm, planes: [plane0, bm.planes[1], bm.planes[2]] };
+}
+
+function drawRequester(): void {
+  const L = state.loaded!;
+  const r = state.req!;
+  reqView = renderRequester({ h2: L.assets.h2, h3: L.assets.h3, def: L.assets.requesters[r.kind], tiles: L.assets.tiles, toggles: r.toggles, input: r.input, texts: r.texts });
+  r.toggles ??= reqView.toggles.map((t) => t.on);
+  const art = currentArticle();
+  const pages = art ? pageCount(art) : 1;
+  const rgba = composeScreen({
+    h1: L.assets.h1, h2: L.assets.h2, requester: reqView, palette: REQUESTER_PALETTE,
+    flashOn: true, colourOff: false, panel: state.panel, panels: L.assets.panels, panelPalette: L.assets.panelPalette,
+    statusLeft: statusLeft(), statusRight: `Page ${pad(state.page + 1, 2)} of ${pad(pages, 2)}`,
+  });
+  ctx.putImageData(new ImageData(rgba, SCREEN_WIDTH, SCREEN_HEIGHT), 0, 0);
 }
 
 function drawIntro(): void {
@@ -261,12 +307,15 @@ function drawIntro(): void {
 // ---------------------------------------------------------------- actions
 
 function show(n: number, page = 0): void {
+  const before = state.mode === 'viewer' ? currentArticle() : null;
+  const fromBg = before ? pagePalette(before)[0]! : 0x000;
+  const changed = n !== state.current || state.mode !== 'viewer';
   state.current = n;
   state.page = page;
   state.selecting = null;
   state.message = '';
   state.mode = 'viewer';
-  draw();
+  if (changed) startFade(fromBg); else draw();
 }
 
 function turn(delta: number, toEnd: boolean): void {
@@ -289,46 +338,173 @@ function choose(delta: number, fast: boolean): void {
 function loadSelected(): void {
   if (state.selecting === null) return;
   const n = state.selecting;
-  if (n >= 0 && !state.loaded!.articles[n]) { state.message = 'No such article'; state.selecting = null; draw(); return; }
+  if (n >= 0 && !state.loaded!.articles[n]) { state.selecting = null; return messageReq('No such article'); }
   show(n);
 }
 
-function output(): void {
+// ---------------------------------------------------------------- requesters
+
+function openReq(r: Req): void { state.req = r; state.prompt = null; reqView = null; draw(); }
+function closeReq(): void { state.req = null; reqView = null; draw(); }
+function reqOk(): void {
+  const r = state.req!;
+  state.req = null;
+  reqView = null;
+  if (r.ok) r.ok(r); else draw();
+}
+function reqCancel(): void {
+  const r = state.req!;
+  state.req = null;
+  reqView = null;
+  if (r.cancel) r.cancel(); else draw();
+}
+
+/** The message requester (0x7416): ERROR title, the message, OK. */
+function messageReq(msg: string): void {
+  openReq({ kind: 'message', input: '', texts: [' ', '\xbaERROR', ' ', ' ', msg, ' ', ' ', 'OK'].map(fromLatin1) });
+}
+
+function quitReq(): void { openReq({ kind: 'quit', input: '', ok: quit }); }
+
+function musicReq(): void {
+  const p = music.playing;
+  openReq({
+    kind: 'music', input: '', toggles: [p === 0, p === 1, p === 2, p < 0],
+    ok: (r) => {
+      const i = r.toggles!.indexOf(true);
+      if (i < 0 || i >= 3) music.stop(); else music.play(state.loaded!.issue, i);
+      draw();
+    },
+  });
+}
+
+function gotoReq(): void {
+  openReq({
+    kind: 'goto', input: '',
+    ok: (r) => {
+      const n = Number(r.input);
+      const art = currentArticle();
+      if (art && n >= 1 && n <= pageCount(art)) state.page = n - 1;
+      draw();
+    },
+  });
+}
+
+function searchReq(): void {
+  const prev = state.search;
+  const fresh = () => openReq({
+    kind: 'search', input: prev?.term ?? '',
+    ok: (r) => runSearch(r.input, r.toggles?.[0] ?? false, false),
+  });
+  if (prev?.all) {
+    openReq({ kind: 'continueSearch', input: '', ok: () => runSearch(prev.term, true, true), cancel: fresh });
+  } else fresh();
+}
+
+function outputReq(): void {
+  openReq({ kind: 'output', input: '', ok: (r) => doOutput(r.toggles ?? []) });
+}
+
+/** Output: CURRENT PAGE ONLY, WRITE TO DISK, SEND FORMFEEDS, CHECK PRINTER READY, PRINT TEXT, PRINT GRAPHICS. */
+function doOutput(t: boolean[]): void {
+  const [pageOnly, toDisk, , , printText, printGraphics] = t;
+  openReq({ kind: toDisk ? 'saving' : 'printing', input: '', cancel: () => { window.clearTimeout(timer); draw(); } });
+  const timer = window.setTimeout(() => {
+    closeReq();
+    if (toDisk) saveArticle(!!pageOnly); else printArticle(!!pageOnly, printText !== false, printGraphics !== false);
+  }, 600);
+}
+
+/** Saves "twice in one file": first as on screen (2 columns), then as a single column (Help article). */
+function saveArticle(pageOnly: boolean): void {
   const art = currentArticle();
   if (!art) return;
-  const text = latin1(art.text).replace(/\{[\s\S]/g, '');
-  const blob = new Blob([[...SAVE_BANNER, '', text].join('\n')], { type: 'text/plain' });
+  const lines = latin1(art.text).split('\n').map((l) => l.replace(/\{[\s\S]/g, ''));
+  const first = pageOnly ? state.page : 0;
+  const last = pageOnly ? state.page : Math.max(0, Math.ceil(lines.length / 44) - 1);
+  const screen: string[] = [];
+  for (let p = first; p <= last; p++) {
+    for (let i = 0; i < 22; i++) screen.push(((lines[44 * p + i] ?? '').padEnd(40)).slice(0, 40) + (lines[44 * p + 22 + i] ?? ''));
+    screen.push('');
+  }
+  const single = lines.slice(first * 44, (last + 1) * 44);
+  const body = [...SAVE_BANNER, '', ...screen, SAVE_BANNER[0]!, '', ...single].join('\n');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = URL.createObjectURL(new Blob([body], { type: 'text/plain' }));
   a.download = `GrapevineArticle${pad(state.current + 1, 3)}.txt`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
 
-function runSearch(term: string): void {
+/** Prints pages as the screen shows them (2 columns), black on white; clipart is not printed (Help article). */
+function printArticle(pageOnly: boolean, text: boolean, graphics: boolean): void {
+  const art = currentArticle();
+  if (!art) return;
+  const L = state.loaded!;
+  const total = pageCount(art);
+  const pages = pageOnly ? [state.page] : [...Array(total).keys()];
+  const images: string[] = [];
+  const starts = pageStarts(articleText(art));
+  for (const p of pages) {
+    const c = document.createElement('canvas');
+    c.width = 640; c.height = 410;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 410);
+    const pic = pictureFor(art, p);
+    if (pic && graphics) {
+      const d = g.createImageData(640, 410);
+      const planeSize = pic.bytesPerRow * pic.height;
+      for (let y = 0; y < Math.min(pic.height, 205); y++) for (let x = 0; x < 640; x++) {
+        const sx = pic.bytesPerRow === 40 ? x >> 1 : x;
+        let idx = 0;
+        for (let k = 0; k < pic.depth; k++) idx |= ((pic.planes[k * planeSize + y * pic.bytesPerRow + (sx >> 3)]! >> (7 - (sx & 7))) & 1) << k;
+        const col = pic.palette[idx] ?? 0;
+        const lum = Math.round((((col >> 8) & 15) * 3 + ((col >> 4) & 15) * 6 + (col & 15)) * 255 / 150);
+        for (const yy of [2 * y, 2 * y + 1]) { const i = (yy * 640 + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = lum; d.data[i + 3] = 255; }
+      }
+      g.putImageData(d, 0, 0);
+    } else if (!pic && text) {
+      const bm = renderPage({ h2: L.assets.h2, text: articleText(art), start: starts[p] ?? 0, colourOff: true, braceAsColon: state.current < 0, clip: () => undefined });
+      g.fillStyle = '#000';
+      for (let y = 0; y < 205; y++) for (let x = 0; x < 640; x++) {
+        const o = y * 80 + (x >> 3);
+        if ((bm.planes[0][o]! | bm.planes[1][o]! | bm.planes[2][o]!) >> (7 - (x & 7)) & 1) g.fillRect(x, 2 * y, 1, 2);
+      }
+    }
+    images.push(c.toDataURL());
+  }
+  const frame = document.createElement('iframe');
+  frame.style.display = 'none';
+  document.body.append(frame);
+  const doc = frame.contentDocument!;
+  doc.body.innerHTML = images.map((src) => `<img src="${src}" style="width:100%;page-break-after:always">`).join('');
+  window.setTimeout(() => { frame.contentWindow!.print(); window.setTimeout(() => frame.remove(), 1000); }, 100);
+}
+
+function runSearch(term: string, all: boolean, cont: boolean): void {
   const L = state.loaded!;
   const t = term.trim().toLowerCase();
-  if (!t) return;
-  const from = state.search?.term.toLowerCase() === t ? state.current + 1 : Math.max(0, state.current);
-  for (let k = 0; k < L.articles.length; k++) {
-    const n = (from + k) % L.articles.length;
-    const a = L.articles[n]!;
-    if (!a.available) continue;
-    const plain = latin1(a.load().text).replace(/\{[\s\S]/g, '');
-    if (!plain.toLowerCase().includes(t)) continue;
-    state.search = { term, article: n };
-    pageCache = null;
-    state.current = n;
-    const text = highlight(a.load().text, term);
-    const at = latin1(text).indexOf('{7');
-    const starts = pageStarts(text);
-    let page = 0;
-    while (page + 1 < starts.length && starts[page + 1]! <= at) page++;
-    show(n, page);
-    return;
+  if (!t) return draw();
+  const found = (n: number) => {
+    const a = n < 0 ? null : L.articles[n];
+    if (!a?.available) return false;
+    return latin1(a.load().text).replace(/\{[\s\S]/g, '').toLowerCase().includes(t);
+  };
+  let hit = -1;
+  if (!all) hit = found(state.current) ? state.current : -1;
+  else {
+    const from = cont ? state.current + 1 : Math.max(0, state.current);
+    for (let k = 0; k < L.articles.length && hit < 0; k++) { const n = from + k; if (n < L.articles.length && found(n)) hit = n; }
   }
-  state.message = 'Not found';
-  draw();
+  if (hit < 0) { state.search = null; openReq({ kind: 'notFound', input: '' }); return; }
+  state.search = { term, article: hit, all };
+  pageCache = null;
+  const text = highlight(L.articles[hit]!.load().text, term);
+  const at = latin1(text).indexOf('{7');
+  const starts = pageStarts(text);
+  let page = 0;
+  while (page + 1 < starts.length && starts[page + 1]! <= at) page++;
+  show(hit, page);
 }
 
 function quit(): void {
@@ -350,47 +526,59 @@ function advanceIntro(): void {
   else draw();
 }
 
+/** Article number typed on the keyboard, shown in the status strip (Help article). */
 function promptKey(e: KeyboardEvent): boolean {
   const p = state.prompt;
   if (!p) return false;
   e.preventDefault();
-  if (p.kind === 'music') {
-    if (/^[0-3]$/.test(e.key)) {
-      const n = Number(e.key);
-      if (n === 0) music.stop(); else music.play(state.loaded!.issue, n - 1);
-    }
-    state.prompt = null;
-    draw();
-    return true;
-  }
   if (e.key === 'Escape') { state.prompt = null; draw(); return true; }
   if (e.key === 'Enter') {
     state.prompt = null;
-    if (p.kind === 'goto') {
-      const n = Number(p.text);
-      const art = currentArticle();
-      if (art && n >= 1 && n <= pageCount(art)) { state.page = n - 1; }
-      draw();
-    } else if (p.kind === 'search') runSearch(p.text);
-    else if (p.kind === 'number') {
-      const n = Number(p.text) - 1;
-      if (n === -1) show(-1);
-      else if (state.loaded!.articles[n]?.available) show(n);
-      else { state.message = 'No such article'; draw(); }
-    }
+    const n = Number(p.text) - 1;
+    if (n === -1) show(-1);
+    else if (state.loaded!.articles[n]?.available) show(n);
+    else messageReq('No such article');
     return true;
   }
   if (e.key === 'Backspace') p.text = p.text.slice(0, -1);
-  else if (e.key.length === 1) {
-    if (p.kind === 'search' ? p.text.length < 30 : /\d/.test(e.key) && p.text.length < 3) p.text += e.key;
-  }
+  else if (/^\d$/.test(e.key) && p.text.length < 3) p.text += e.key;
   draw();
   return true;
 }
 
+function reqKey(e: KeyboardEvent): void {
+  const r = state.req!;
+  e.preventDefault();
+  if (e.key === 'Enter') return reqOk();
+  if (e.key === 'Escape') return reqCancel();
+  const field = reqView?.field;
+  if (!field) return;
+  if (e.key === 'Backspace') r.input = r.input.slice(0, -1);
+  else if (e.key.length === 1 && r.input.length < field.max && (r.kind !== 'goto' || /\d/.test(e.key))) r.input += r.kind === 'search' ? e.key : e.key;
+  draw();
+}
+
+function reqClick(m: { x: number; y: number }): void {
+  const r = state.req!;
+  if (!reqView || m.y < 56 || m.y > 260) return;
+  const px = m.x * 2;
+  const row = m.y - 56;
+  const inRect = (q: { x: number; y: number; w: number; h: number }) => px >= q.x && px < q.x + q.w && row >= q.y && row < q.y + q.h;
+  const b = reqView.buttons.findIndex(inRect);
+  if (b === 0) return reqOk();
+  if (b > 0) return reqCancel();
+  const t = reqView.toggles.findIndex((q) => inRect(q.rect));
+  if (t >= 0 && r.toggles) {
+    if (reqView.toggles[t]!.radio) r.toggles = r.toggles.map((_, i) => i === t);
+    else r.toggles[t] = !r.toggles[t];
+    draw();
+  }
+}
+
 function onKey(e: KeyboardEvent): void {
   if (!state.loaded) return;
-  if (state.mode === 'intro') { e.preventDefault(); advanceIntro(); return; }
+  if (state.mode === 'intro') { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advanceIntro(); } return; } // 0x1278: Return or left click
+  if (state.req) return reqKey(e);
   if (promptKey(e)) return;
   const k = e.key;
   const handled = () => e.preventDefault();
@@ -403,15 +591,15 @@ function onKey(e: KeyboardEvent): void {
     case 'Enter': handled(); return loadSelected();
     case 'Delete': case 'F1': case 'i': case 'I': handled(); return show(-1);
     case 'Help': case 'F2': case 'h': case 'H': handled(); return show(0);
-    case 'F4': case 'o': case 'O': handled(); return output();
-    case 'F5': case 'm': case 'M': handled(); state.prompt = { kind: 'music' }; return draw();
+    case 'F4': case 'o': case 'O': handled(); return outputReq();
+    case 'F5': case 'm': case 'M': handled(); return musicReq();
     case 'F6': case 'c': case 'C': handled(); return toggleColour();
     case 'F7': handled(); return turn(-1, true);
     case 'F8': handled(); return turn(1, true);
-    case 'F9': case 'g': case 'G': handled(); state.prompt = { kind: 'goto', text: '' }; return draw();
-    case 'F10': case 'q': case 'Q': handled(); return quit();
+    case 'F9': case 'g': case 'G': handled(); return gotoReq();
+    case 'F10': case 'q': case 'Q': handled(); return quitReq();
     case 'Tab': handled(); return otherPanel();
-    case '/': case 's': case 'S': handled(); state.prompt = { kind: 'search', text: '' }; return draw();
+    case '/': case 's': case 'S': handled(); return searchReq();
   }
   if (/^\d$/.test(k)) { handled(); state.prompt = { kind: 'number', text: k }; draw(); }
 }
@@ -430,6 +618,7 @@ const BUTTONS: [number, number][] = [[4, 46], [50, 91], [95, 136], [140, 180], [
 function click(m: { x: number; y: number }, right: boolean): void {
   if (!state.loaded) return;
   if (state.mode === 'intro') return advanceIntro();
+  if (state.req) return reqClick(m);
   state.message = '';
   state.prompt = null;
   // Page band: index lines, then page edges (0x098E–0x09D2).
@@ -454,8 +643,8 @@ function click(m: { x: number; y: number }, right: boolean): void {
   const b = BUTTONS.findIndex(([x0, x1]) => inBox(m, x0, x1, 267, 293));
   if (b < 0) return;
   const actions = state.panel === 0
-    ? [() => show(0), () => { state.prompt = { kind: 'goto', text: '' }; draw(); }, () => turn(-1, right), () => turn(1, right), () => show(-1), otherPanel]
-    : [() => { state.prompt = { kind: 'search', text: state.search?.term ?? '' }; draw(); }, output, () => { state.prompt = { kind: 'music' }; draw(); }, toggleColour, quit, otherPanel];
+    ? [() => show(0), gotoReq, () => turn(-1, right), () => turn(1, right), () => show(-1), otherPanel]
+    : [searchReq, outputReq, musicReq, toggleColour, quitReq, otherPanel];
   actions[b]!();
 }
 

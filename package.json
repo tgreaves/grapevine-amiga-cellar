@@ -5,6 +5,8 @@
   "type": "module",
   "description": "Browser recreation of the Grapevine Amiga diskmag",
   "scripts": {
+    "build": "vite build",
+    "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json && tsc -p tsconfig.app.json"
   },

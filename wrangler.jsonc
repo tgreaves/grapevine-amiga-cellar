@@ -1,0 +1,10 @@
+// Static site served as Cloudflare Worker static assets.
+// Cloudflare's Git integration runs `npm run build` (Vite writes ./dist, including the
+// untouched ADFs under dist/adf/) and then `npx wrangler deploy`.
+{
+  "name": "grapevine-amiga-cellar",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}

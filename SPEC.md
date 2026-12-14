@@ -120,6 +120,15 @@ Added 2026-12-14 from the Internet Archive item `grapevine-19` (MD5s verified ag
 - **Article pad differs (0x3AA4):** the side arrows are drawn one panel row lower (0x253, 0x256; bottom at 0x3E5), and the top square moves to the **next** article, the bottom one to the previous (issues 20–21: the reverse). Hit rectangles are unchanged
 - To cope with build differences, a reader SHOULD locate the index (the only `GARTTEXT` in hunk 2), the requesters (by their title text) and the tile sheet (the `lea <hunk 3>,a1` / `cmp.w #$10,d0` pair) by content rather than by fixed offsets
 
+### 3.5 Issue 18 [V, C]
+
+Added 2026-12-14 (Internet Archive `grapevine-18`, MD5s verified). Release date 12-12-93 (PD notice); a Christmas issue with Christmas-themed control panels.
+
+- 3 disks (volumes `GV18a`, `Gv18b`, `Gv18c`: capitalisation varies, so volume names MUST be compared case-insensitively), 3 sections (86, 125, 110 articles), all `GART`; 10 picture articles. 52 clips. All three intro screens are 320 × 256 × 5. Modules "the christmas music", "radical fun scout", "chaotic dawn"
+- Each disk has a `GrapevineHeaders#N` file, but they are **not indexes**: they hold unrelated data (a library's function list; random bytes, at round sizes of 28,000 and 110,000 bytes). A reader MUST ignore them
+- The viewer `Gv18` uses a **second cruncher**, a plain LZ scheme (no Huffman tables) with the same stub layout. Both crunchers begin `lea hdr(pc),a2`; the header (`u32` unpacked size, `u32` packed size, data) is at that target and the hunk-size table 0x14 bytes before it. The LZ stub is recognised by `moveq #0,d4` (0x7800) at stub offset 0x22. In it, a set flag bit is a literal byte; otherwise a length prefix (1, 2, 4 or 8 extra bits, bases 1, 3, 7, 0x17) gives *n*, where *n* = 0x16 means a literal run of 15 + (5 or 14 bits) bytes, and *n* > 0x16 is reduced by one; a distance prefix selects 9 bits + 0x20, 5 bits + 0, or 14 bits + 0x220; the copy is *n* + 1 bytes. Reference: `src/exe/unpack.ts`
+- Unpacked, `Gv18` is the same build family as `Gv19` (same relocation counts; same pad layout and hit areas; glyph tables at `GV21`'s offsets)
+
 ## 4. PowerPacker compression
 
 Most data is compressed with PowerPacker [V]. A reader MUST implement the decompressor below.

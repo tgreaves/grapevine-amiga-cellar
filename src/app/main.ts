@@ -3,7 +3,7 @@
  * each issue's own data (SPEC 12, 13.6). Deviations are logged in
  * DEVIATIONS.md.
  */
-import { GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
+import { GRAPEVINE_18, GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
 import { viewerAssets, type RequesterName, type ViewerAssets } from '../exe/viewer.js';
 import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../render/requester.js';
 import { pageStarts, renderPage, type PageBitmap } from '../render/page.js';
@@ -11,6 +11,7 @@ import { composeScreen, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SC
 import { music } from './music.js';
 
 const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad: PadLayout }> = {
+  '18': { profile: GRAPEVINE_18, files: ['adf/grapevine18-1.adf', 'adf/grapevine18-2.adf', 'adf/grapevine18-3.adf'], pad: PAD_GV19 },
   '19': { profile: GRAPEVINE_19, files: ['adf/grapevine19-1.adf', 'adf/grapevine19-2.adf', 'adf/grapevine19-3.adf'], pad: PAD_GV19 },
   '20': { profile: GRAPEVINE_20, files: ['adf/grapevine20-1.adf', 'adf/grapevine20-2.adf'], pad: PAD_GV21 },
   '21': { profile: GRAPEVINE_21, files: ['adf/grapevine21-1.adf', 'adf/grapevine21-2.adf'], pad: PAD_GV21 },

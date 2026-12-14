@@ -346,7 +346,104 @@ export const GRAPEVINE_13: IssueProfile = {
   },
 };
 
+/**
+ * Issues 8–12 (SPEC 3.10): the same generation as 13. Issues 9 and 10 boot
+ * each disk on its own (own viewer, Stuff file and articles: "to load disk two,
+ * reset your machine and insert the disk"), so each disk has its own profile.
+ */
+const LORES = (index: number, role: ScreenRole, description: string): StuffBlobRole => ({ index, kind: 'screen', role, width: 320, height: 256, depth: 5, description });
+const OLD_FONTS: FontSource = { kind: 'borrowed', fromProfile: 'grapevine-21', reason: 'the viewer is crunched; the viewer app reads its own fonts via src/exe/viewer.ts' };
+const ONE_TUNE = (what: string): StuffBlobRole[] => [
+  { index: 0, kind: 'module' },
+  LORES(1, 'presents', `${what} opening picture`),
+  LORES(2, 'title', `${what} title`),
+  LORES(3, 'notice', `${what} PD notice`),
+];
+
+function oneDisk(id: string, issue: number, released: string, volume: string, exe: string, articles: string, stuff: string): IssueProfile {
+  return {
+    id, issue, released,
+    volumes: [volume],
+    executable: { disk: 0, name: exe, crunched: true },
+    stuff: { disk: 0, name: stuff },
+    sections: [{ section: 1, file: { disk: 0, name: articles } }],
+    ignoredFiles: [],
+    stuffBlobs: ONE_TUNE(`issue ${issue}`),
+    screenOrder: ['presents', 'title', 'notice'],
+    fonts: OLD_FONTS,
+  };
+}
+
+/** Issue 8 (early 1992; the notice carries no date): one disk. */
+export const GRAPEVINE_8 = oneDisk('grapevine-8', 8, '1992', 'bet you cant comp this one!', 'gv.exe', 'GrapevineArticles', 'GrapevineStuff');
+/** Issue 9 (04-04-92, released at the Anarchy party): two separately booted disks. */
+export const GRAPEVINE_9A = oneDisk('grapevine-9a', 9, '1992-04-04', 'Grapevine 9', 'gv91', 'GrapevineArticles1', 'GrapevineStuff#1');
+export const GRAPEVINE_9B = oneDisk('grapevine-9b', 9, '1992-04-04', 'Grapevine 9', 'gv92', 'GrapevineArticles2', 'GrapevineStuff#2');
+/** Issue 10 (30-06-92): three separately booted disks. */
+export const GRAPEVINE_10A = oneDisk('grapevine-10a', 10, '1992-06-30', 'GrapeVine10a', 'gv10a', 'GrapevineArticles#1', 'GrapevineStuff#1');
+export const GRAPEVINE_10B = oneDisk('grapevine-10b', 10, '1992-06-30', 'GrapeVine10b', 'gv10b', 'GrapevineArticles#2', 'GrapevineStuff#2');
+export const GRAPEVINE_10C = oneDisk('grapevine-10c', 10, '1992-06-30', 'Grapevine10_3', 'gv10c', 'GrapevineArticles#3', 'GrapevineStuff#3');
+
+/** Issue 11 (08-08-92): two disks, one viewer; a hires title screen. */
+export const GRAPEVINE_11: IssueProfile = {
+  id: 'grapevine-11',
+  issue: 11,
+  released: '1992-08-08',
+  volumes: ['Gv11a', 'Gv11b'],
+  executable: { disk: 0, name: 'gv11', crunched: true },
+  stuff: { disk: 0, name: 'GrapevineStuff' },
+  sections: [
+    { section: 1, file: { disk: 0, name: 'GrapevineArticles#1' } },
+    { section: 2, file: { disk: 1, name: 'GrapevineArticles#2' } },
+  ],
+  ignoredFiles: [],
+  stuffBlobs: [
+    { index: 0, kind: 'module' },
+    LORES(1, 'presents', '"An LSD Presentation"'),
+    { index: 2, kind: 'screen', role: 'title', width: 640, height: 256, depth: 4, description: '"Grapevine 11" title' },
+    LORES(3, 'notice', 'PD notice (released 8/8/92)'),
+    { index: 4, kind: 'module' },
+    { index: 5, kind: 'module' },
+  ],
+  screenOrder: ['presents', 'title', 'notice'],
+  fonts: OLD_FONTS,
+};
+
+/** Issue 12 (05-10-92): three disks, one viewer. Its GrapevineHeaders is not read (OQ). */
+export const GRAPEVINE_12: IssueProfile = {
+  id: 'grapevine-12',
+  issue: 12,
+  released: '1992-10-05',
+  volumes: ['Gv12a', 'Gv12b', 'Gv12c'],
+  executable: { disk: 0, name: 'gv12', crunched: true },
+  stuff: { disk: 0, name: 'GrapevineStuff' },
+  sections: [
+    { section: 1, file: { disk: 0, name: 'GrapevineArticles#1' } },
+    { section: 2, file: { disk: 1, name: 'GrapevineArticles#2' } },
+    { section: 3, file: { disk: 2, name: 'GrapevineArticles#3' } },
+  ],
+  ignoredFiles: [],
+  stuffBlobs: [
+    { index: 0, kind: 'module' },
+    LORES(1, 'presents', 'opening picture'),
+    LORES(2, 'title', 'title picture'),
+    LORES(3, 'notice', 'notice (released 05/10/92)'),
+    { index: 4, kind: 'module' },
+    { index: 5, kind: 'module' },
+  ],
+  screenOrder: ['presents', 'title', 'notice'],
+  fonts: OLD_FONTS,
+};
+
 export const PROFILES: Readonly<Record<string, IssueProfile>> = {
+  [GRAPEVINE_8.id]: GRAPEVINE_8,
+  [GRAPEVINE_9A.id]: GRAPEVINE_9A,
+  [GRAPEVINE_9B.id]: GRAPEVINE_9B,
+  [GRAPEVINE_10A.id]: GRAPEVINE_10A,
+  [GRAPEVINE_10B.id]: GRAPEVINE_10B,
+  [GRAPEVINE_10C.id]: GRAPEVINE_10C,
+  [GRAPEVINE_11.id]: GRAPEVINE_11,
+  [GRAPEVINE_12.id]: GRAPEVINE_12,
   [GRAPEVINE_13.id]: GRAPEVINE_13,
   [GRAPEVINE_14.id]: GRAPEVINE_14,
   [GRAPEVINE_15.id]: GRAPEVINE_15,

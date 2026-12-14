@@ -721,7 +721,7 @@ The viewer drives the display with its own copper lists (`GV21` hunk 1). Display
 
 - The panel band has its own 32-colour palette, set by the copper on line 262 (colours 1–15 and 20–31 are constants in the copper list; the remaining entries are set by code)
 - The mouse pointer is sprite 0, from the pointer at hunk 2 + 0x103A2
-- Small panel indicators (9 rows × 16 pixels, 5 planes) are copied into the panel at fixed offsets by 0x3B5A–0x3C4E, e.g. to show page-arrow and music states
+- The article-pad arrows are not in the panel artwork: 0x3B88–0x3C4E copies a 16 × 9, 5-plane image for each into the shown panel (0x3B5A), at panel offsets 0x22B (left), 0x22E (right), 0xC5 (up), 0x3BD (down). Each has a lit image (hunk 2 + 0x48, 0xA2, 0x1B0, 0x20A) and a blank "dim" one (0xFC, 0x156, 0x264, 0x2BE), so an arrow only appears when its move is possible: left when the page isn't the first, right when a later page exists, up when an article (not the index) is selected, down when a later article exists
 - Index screen: the linked line under the mouse is highlighted by inverting bitplane 0 over 9 full-width rows at page row 3 + 9*r* − 1, and un-highlighted when the mouse moves on (0x39AE–0x3AE2). The mouse-to-line mapping is (*y* − 3 − 0x38) / 9
 - Intro screens each wait for a left click or Return (0x1278)
 - When an article opens, the page background steps from the previous article's colour to the new one, then the status text steps from black to 0xFFF in +0x111 steps, one step per two frames (0x4032, 0x4098, 0x5C12–0x5C48)

@@ -242,7 +242,7 @@ function draw(): void {
     colourOff: state.colourOff,
     panel: state.panel,
     panels: L.assets.panels,
-    panelPalette: L.assets.panelPalette,
+    panelPalette: L.assets.panelPalette, pad: padState(),
     statusLeft: statusLeft(),
     statusRight: `Page ${pad(state.page + 1, 2)} of ${pad(pages, 2)}`,
   });
@@ -254,6 +254,15 @@ function draw(): void {
  * the mouse has bitplane 0 inverted across the full width, for 9 rows
  * starting one row above the text.
  */
+/** Which pad arrows are lit (0x3B88): page back/forward possible; article up/down possible. */
+function padState(): { left: boolean; right: boolean; up: boolean; down: boolean } {
+  const L = state.loaded!;
+  const art = state.mode === 'viewer' ? currentArticle() : null;
+  const last = art ? pageCount(art) - 1 : 0;
+  const n = state.selecting ?? state.current;
+  return { left: state.page > 0, right: state.page < last, up: n >= 0, down: n < L.articles.length - 1 };
+}
+
 function withHighlight(bm: PageBitmap): PageBitmap {
   const r = state.hoverRow;
   if (state.current >= 0 || r < 0 || !(bm.links[r]! > 0)) return bm;
@@ -272,7 +281,7 @@ function drawRequester(): void {
   const pages = art ? pageCount(art) : 1;
   const rgba = composeScreen({
     h1: L.assets.h1, h2: L.assets.h2, requester: reqView, palette: REQUESTER_PALETTE,
-    flashOn: true, colourOff: false, panel: state.panel, panels: L.assets.panels, panelPalette: L.assets.panelPalette,
+    flashOn: true, colourOff: false, panel: state.panel, panels: L.assets.panels, panelPalette: L.assets.panelPalette, pad: padState(),
     statusLeft: statusLeft(), statusRight: `Page ${pad(state.page + 1, 2)} of ${pad(pages, 2)}`,
   });
   ctx.putImageData(new ImageData(rgba, SCREEN_WIDTH, SCREEN_HEIGHT), 0, 0);

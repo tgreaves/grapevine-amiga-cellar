@@ -45,6 +45,8 @@ export interface ScreenInput {
   /** Panel offsets in hunk 1 and the panel-band palette (from viewerAssets). */
   panels: [number, number];
   panelPalette: number[];
+  /** Article-pad arrows lit (move possible) or dimmed (SPEC 12.5). */
+  pad: { left: boolean; right: boolean; up: boolean; down: boolean };
   statusLeft: string; // "NNN - Title"
   statusRight: string; // "Page NN of NN"
 }
@@ -118,11 +120,12 @@ export function composeScreen(input: ScreenInput): Uint8ClampedArray<ArrayBuffer
   // Lines 263–300: control panel (lores, pixel-doubled).
   const ppal = input.panelPalette.slice();
   ppal[0] = bg; // COLOR00 isn't reloaded for the panel band
-  const base = input.panels[input.panel];
+  const panel = panelWithArrows(input);
+  const base = 0;
   for (let r = 0; r < PANEL_ROWS; r++) {
     for (let x = 0; x < 320; x++) {
       let idx = 0;
-      for (let k = 0; k < 5; k++) idx |= ((input.h1[base + k * PANEL_PLANE + r * PANEL_BYTES + (x >> 3)] >> (7 - (x & 7))) & 1) << k;
+      for (let k = 0; k < 5; k++) idx |= ((panel[base + k * PANEL_PLANE + r * PANEL_BYTES + (x >> 3)]! >> (7 - (x & 7))) & 1) << k;
       put(PANEL_FIRST + r, 2 * x, ppal[idx]);
       put(PANEL_FIRST + r, 2 * x + 1, ppal[idx]);
     }
@@ -141,6 +144,35 @@ export function composeScreen(input: ScreenInput): Uint8ClampedArray<ArrayBuffer
       if (lores) { put(line, 2 * x, c); put(line, 2 * x + 1, c); } else put(line, x, c);
     }
   }
+}
+
+/**
+ * The article-pad arrows (0x3B88–0x3C4E): 16 × 9, 5-plane images in hunk 2,
+ * lit or dimmed, copied into the shown panel (0x3B5A: 2 bytes per row, rows
+ * 40 bytes apart, planes 0x5F0 apart; source rows follow one another).
+ */
+const ARROWS = {
+  left: { at: 0x22b, lit: 0x48, dim: 0xfc },
+  right: { at: 0x22e, lit: 0xa2, dim: 0x156 },
+  up: { at: 0xc5, lit: 0x1b0, dim: 0x264 },
+  down: { at: 0x3bd, lit: 0x20a, dim: 0x2be },
+} as const;
+
+function panelWithArrows(input: ScreenInput): Uint8Array {
+  const start = input.panels[input.panel];
+  const panel = input.h1.slice(start, start + PANEL_PLANE * 5);
+  for (const [name, a] of Object.entries(ARROWS)) {
+    let src = input.pad[name as keyof typeof ARROWS] ? a.lit : a.dim;
+    for (let k = 0; k < 5; k++) {
+      for (let r = 0; r < 9; r++) {
+        const o = k * PANEL_PLANE + a.at + r * PANEL_BYTES;
+        panel[o] = input.h2[src] ?? 0;
+        panel[o + 1] = input.h2[src + 1] ?? 0;
+        src += 2;
+      }
+    }
+  }
+  return panel;
 }
 
 /** The status strip bitmap (1 plane, 80 × 12 bytes), drawn like 0x2092. */

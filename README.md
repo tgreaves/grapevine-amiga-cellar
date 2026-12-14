@@ -2,7 +2,10 @@
 
 Reverse-engineering and browser recreation of *Grapevine*, the LSD Amiga scene diskmag.
 
-- `SPEC.md`: normative format and viewer specification (issues 20 and 21)
+Issues 8–21 are supported, each with its own original interface: 14–21 on the later viewer (GART articles), 8–13 on the older one (`TXT!`/`GFX!` records, SPEC section 17). Issues 9 and 10 boot each disk separately, so the site offers a disk selector for them. Issues 1–7 are different programs and are not covered.
+
+- `SPEC.md`: normative format and viewer specification
+- `DEVIATIONS.md`: every intentional difference from the original viewers
 - `PROPOSAL.md`: build proposal and decisions
 - `adf/`: original disk images, kept untouched (they are served as-is; see PROPOSAL section 6)
 - `tools/`: prototype Python extractors (reference implementation, not production code)

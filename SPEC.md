@@ -22,7 +22,7 @@
 | 0.8 | 2026-12-14 | Corrections found while building the TypeScript core: uncounted table slots (5.3, 5.5), other PowerPacker offset-width tables (4.1), `LOCL` prefix (7.6), set B exceptions (7.4), RLE overrun (8.3), font offset wording (11.2), missing `HUNK_END` (11.4), and minor wording |
 | 0.9 | 2026-12-14 | Requesters (12.6), index hover highlight (12.4), article-open fades (12.5), intro wait (12.3). OQ-1 closed |
 | 0.10 | 2026-12-14 | `MISC` m1 and m2 meanings from the code (7.5); OQ-8 closed |
-| 0.11 | 2026-12-14 | Section 17: the older generation (issues 8–13): media, `TXT!`/`GFX!` records, the `gv13` page renderer, screen and interface |
+| 0.11 | 2026-12-14 | Section 17: the older generation (issues 8–13): media, `TXT!`/`GFX!` records, the `gv13` page renderer, screen and interface, and the differences of the `gv8`–`gv12` viewers (17.6) |
 
 ## 1. Scope
 
@@ -1004,3 +1004,31 @@ In `gv13` the table holds one entry past the *C* − 1 counted ones, "Secret Art
 ### 17.5 Hidden article
 
 In `gv13`, Esc followed by `ho ho ho` and Return opens the table's uncounted last entry ("Secret Article", 17.2). The strip then reads `071 - No such page`.
+
+### 17.6 Viewer generations (issues 8–12)
+
+The `gv8`–`gv12` viewers are earlier builds of `gv13` and differ as follows. `gv92` is `gv91`'s code and `gv10b`/`gv10c` are `gv10a`'s, at other hunk-2 offsets. The per-viewer offsets are tabulated in the code (`src/render/oldpage.ts`, `oldscreen.ts`, `src/app/oldviewer.ts`).
+
+| | gv8 | gv9 | gv10 | gv11, gv12 | gv13 |
+|---|---|---|---|---|---|
+| Codes | 1–9 | 1–9 | 1–9, `A` | as gv13 (`B`/`b` consume the letter) | 17.3 |
+| Fonts | one 224-glyph font (0x20–0xFF); bytes ≥ 0x80 drawn from it; `{8` toggles a second | same | same | 7 fonts + symbol sets | 7 fonts + symbol sets |
+| `}` draws as | space | space | space | `:` | `:` |
+| Panel planes | 4 (BPLCON0 0x4200) | 4 | 5 | 5 | 5 |
+| Pad arrows (at, rows) | 0x203/0x206 × 13, 0x9D/0x3E5 × 11 | same | same | same | 17.4 |
+| Next-article square | **bottom** | top | top | top | top |
+| Top arrow lit | selection < max | same | same | selection < 100 (gv11) / 41 (gv12), or not last on its disk | < 70, or not last on its disk |
+| Panel 0 | Index, Help, First, Last, Goto | Help, Goto, First, Last, Index | same | same | same |
+| Panel 1 button 3 / F5 | Sound on/off (pauses and resumes the one tune) | same | same | tune requester | tune requester |
+| Print page (right button, Tab) | no | no | no | yes | yes |
+| Help article | 1 | 1 | 0 | 0 | 0 |
+| Index hover | per column (x ≥ 160 = right), 40-byte bar | per column, 36-byte bar | full width | full width | full width |
+| Index page remembered | no | yes | yes | yes | yes |
+| Goto cursor mark | 0xAF | 0xAF | 0xAF | `-` | `-` |
+| Banner bytes | 0x199 | 0x197 | 0x199 | 0x199 | 0x199 |
+| Secret phrase | `recoded` | `party` | `bust` | `quartz` / `bastard` | `ho ho ho` |
+
+- In 8–10 the navigation is bounded by *max*, the last counted article: next loads current + 1 while current < max, previous loads current − 1, and Up/Down step the selection within −1…max. Their secret phrase raises *max* by one, so the secret becomes an ordinary last article with its own title.
+- `gv11` numbers disk 2 from global 99 (globals 95–98 are a gap; the index has no links 096–099), and its stepping skips the gap (94 ↔ 99).
+- The intro order in all of 8–13 is notice (blob 3), presents (blob 1), title (blob 2). `gv11`'s title screen is 640 × 256 × 4.
+- Each disk of issues 9 and 10 indexes only its own articles; link NNN opens that disk's article NNN − 1.

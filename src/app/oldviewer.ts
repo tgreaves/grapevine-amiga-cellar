@@ -1,5 +1,5 @@
 /**
- * The viewer of the older issues (8–13), after gv13 (SPEC 12.7): its own
+ * The viewer of the older issues (8–13), after gv13 (SPEC 17.4): its own
  * page renderer, screen layout, pad, keys and requester boxes. main.ts keeps
  * the shell (issue selector, intro, sizing, music, input plumbing) and hands
  * viewer-mode input to this class.

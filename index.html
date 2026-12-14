@@ -16,6 +16,7 @@
     nav button[aria-pressed="true"] { background: #2d4a2d; color: #fff; border-color: #5a5; }
     #keys { max-width: 1280px; text-align: center; color: #777; }
     #status { color: #c88; min-height: 1.4em; }
+    nav[hidden] { display: none; }
     #drop { border: 1px dashed #444; padding: 6px 12px; color: #777; }
   </style>
 </head>
@@ -44,6 +45,7 @@
         </select>
       </label>
     </nav>
+    <nav id="disks" aria-label="Disk" hidden></nav>
   </header>
   <main>
     <canvas id="screen" width="640" height="261" tabindex="0" aria-label="Grapevine screen"></canvas>

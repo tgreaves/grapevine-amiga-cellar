@@ -18,7 +18,7 @@ export const LOCL_UNPACKED_SIZE = 2304;
 export const LOCL_PAGES = 64;
 export const PINF_UNPACKED_SIZE = 300;
 
-/** 'txt' and 'gfx' are the records of issues 8–13 (SPEC 7.8), presented as articles. */
+/** 'txt' and 'gfx' are the records of issues 8–13 (SPEC 17.2), presented as articles. */
 export type GartVariant = 'current' | 'older' | 'picture' | 'olderPicture' | 'txt' | 'gfx';
 
 const VARIANTS: Record<'current' | 'older' | 'picture' | 'olderPicture', string> = {

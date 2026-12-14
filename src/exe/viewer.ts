@@ -110,7 +110,7 @@ export function loadViewer(file: Uint8Array): { hunks: Uint8Array[]; relocs: Map
   return { hunks: unpacked.map((h) => h.data), relocs: unpacked.map((h) => h.relocs), crunched: true };
 }
 
-/** The assets of an older viewer (gv8–gv13, SPEC 12.7): no requester tiles or embedded GART index. */
+/** The assets of an older viewer (gv8–gv13, SPEC 17.4): no requester tiles or embedded GART index. */
 export interface OldViewerAssets {
   h1: Uint8Array;
   h2: Uint8Array;

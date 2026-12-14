@@ -13,8 +13,13 @@ import { OldViewer, type OldIssueConfig } from './oldviewer.js';
 import { OLD_GLYPHS_GV13 } from '../render/oldpage.js';
 import { OLD_PAD_GV13 } from '../render/oldscreen.js';
 
-/** `old`: issues 8–13 run on the older viewer (src/app/oldviewer.ts, SPEC 12.7); `pad`/`glyphs` are for the GART viewer. */
-const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig }> = {
+/** `old`: issues 8–13 run on the older viewer (src/app/oldviewer.ts, SPEC 17.4); `pad`/`glyphs` are for the GART viewer. */
+/**
+ * `group`/`disk`: issues 9 and 10 boot each disk on its own (own viewer and
+ * index), so each disk is an entry; the issue button opens disk 1 and a disk
+ * selector switches between them (DEVIATIONS D-12).
+ */
+const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig; group?: string; disk?: number }> = {
   '13': { profile: GRAPEVINE_13, files: ['adf/grapevine13-1.adf', 'adf/grapevine13-2.adf', 'adf/grapevine13-3.adf'], old: { glyphs: OLD_GLYPHS_GV13, pad: OLD_PAD_GV13, secret: 'ho ho ho' } },
   '14': { profile: GRAPEVINE_14, files: ['adf/grapevine14-1.adf', 'adf/grapevine14-2.adf', 'adf/grapevine14-3.adf'], pad: PAD_GV14, glyphs: GLYPHS_GV14 },
   '15': { profile: GRAPEVINE_15, files: ['adf/grapevine15-1.adf', 'adf/grapevine15-2.adf', 'adf/grapevine15-3.adf'], pad: PAD_GV15, glyphs: GLYPHS_GV15 },
@@ -137,11 +142,36 @@ function open(key: string, disks: Uint8Array[]): void {
   state.prompt = null;
   state.search = null;
   pageCache = null;
-  for (const b of document.querySelectorAll<HTMLButtonElement>('nav button[data-issue]')) b.setAttribute('aria-pressed', String(b.dataset['issue'] === key));
+  const group = cfg.group ?? key;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('nav button[data-issue]')) b.setAttribute('aria-pressed', String(b.dataset['issue'] === group));
+  showDisks(key);
   music.switchIssue(issue);
   setStatus(issue.notes.length ? `Loaded issue ${key}. ${issue.notes.length} note(s) in the console.` : `Loaded issue ${key}.`);
   for (const n of issue.notes) console.info(n);
   draw();
+}
+
+/** The disk selector of a separately booted multi-disk issue (9, 10). */
+function showDisks(key: string): void {
+  const el = document.querySelector<HTMLElement>('#disks')!;
+  const group = ISSUES[key]!.group;
+  const parts = group ? Object.entries(ISSUES).filter(([, c]) => c.group === group) : [];
+  el.hidden = parts.length === 0;
+  el.replaceChildren(...(parts.length ? [document.createTextNode('Disk:')] : []), ...parts.map(([k, c]) => {
+    const b = document.createElement('button');
+    b.textContent = String(c.disk);
+    b.title = `Reboot with disk ${c.disk} of issue ${group}`;
+    b.setAttribute('aria-pressed', String(k === key));
+    b.addEventListener('click', () => void openIssue(k));
+    return b;
+  }));
+}
+
+/** An issue button's key: the issue itself, or disk 1 of a multi-boot issue. */
+function issueKey(id: string, disk = 1): string | undefined {
+  if (ISSUES[id] && !ISSUES[id]!.group) return id;
+  return Object.keys(ISSUES).find((k) => ISSUES[k]!.group === id && ISSUES[k]!.disk === disk)
+    ?? Object.keys(ISSUES).find((k) => ISSUES[k]!.group === id);
 }
 
 async function openIssue(key: string): Promise<void> {
@@ -781,7 +811,7 @@ window.addEventListener('resize', applySize);
 applySize();
 
 // Issue selector and ADF drop.
-for (const b of document.querySelectorAll<HTMLButtonElement>('nav button[data-issue]')) b.addEventListener('click', () => void openIssue(b.dataset['issue']!));
+for (const b of document.querySelectorAll<HTMLButtonElement>('nav button[data-issue]')) b.addEventListener('click', () => { const k = issueKey(b.dataset['issue']!); if (k) void openIssue(k); });
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', async (e) => {
   e.preventDefault();
@@ -806,5 +836,5 @@ function fromLatin1(s: string): Uint8Array {
   return b;
 }
 
-const requested = new URLSearchParams(location.search).get('issue') ?? '';
-void openIssue(requested in ISSUES ? requested : '21');
+const params = new URLSearchParams(location.search);
+void openIssue(issueKey(params.get('issue') ?? '', Number(params.get('disk') ?? 1)) ?? '21');

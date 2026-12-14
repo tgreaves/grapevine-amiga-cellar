@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | SPEC.md, grapevine-amiga-cellar project |
-| **Version** | 0.10 (draft) |
+| **Version** | 0.11 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |
 | **Evidence base** | Both issues complete. Issue 20: `adf/grapevine20-1.adf`, SHA-256 `ca4fd3d1ad86bfee9866fb84075793114a94cc8397a800b8d74cc56f4b5fbe85`; `adf/grapevine20-2.adf`, SHA-256 `2d27f85df28e3f162248bd7642bea572c3e54acd26e8f01f50f658ce03f70032`. Issue 21, disk 1: `adf/grapevine21-1.adf`, SHA-256 `8be0177bca2259a7951c41df4b6e5894a7b97e3f81261ac7baf9c02c7a3d5c83`. Disk 2: `adf/grapevine21-2.adf`, SHA-256 `bcea6d390b5c0f7c16cd956ed7af7c581e3ef9e97cc493d83722a98ccbf72d11` |
@@ -22,6 +22,7 @@
 | 0.8 | 2026-12-14 | Corrections found while building the TypeScript core: uncounted table slots (5.3, 5.5), other PowerPacker offset-width tables (4.1), `LOCL` prefix (7.6), set B exceptions (7.4), RLE overrun (8.3), font offset wording (11.2), missing `HUNK_END` (11.4), and minor wording |
 | 0.9 | 2026-12-14 | Requesters (12.6), index hover highlight (12.4), article-open fades (12.5), intro wait (12.3). OQ-1 closed |
 | 0.10 | 2026-12-14 | `MISC` m1 and m2 meanings from the code (7.5); OQ-8 closed |
+| 0.11 | 2026-12-14 | Section 17: the older generation (issues 8–13): media, `TXT!`/`GFX!` records, the `gv13` page renderer, screen and interface |
 
 ## 1. Scope
 
@@ -931,3 +932,75 @@ They are prototypes and do not yet meet R2's error-handling requirements.
 - *Help!* article, Grapevine 21 (articles file 1, entry 0): viewer behaviour
 - *How To Draw Grapevine Clipart* and *Plans for Grapevine* (same file): clipart and future-format notes
 - `Aditor/AdItor.doc.pp` (AdItor 1.0b documentation, Shagratt of LSD): editor codes, palette flashing, fonts
+
+## 17. The older generation: issues 8–13
+
+Issues 8–13 (1992) use an earlier version of the same viewer program and different data files. Everything in this section is [C] from the disassembled `gv13` (and, where stated, `gv8`–`gv12`) unless marked otherwise. Issues 1–7 are different programs and are out of scope.
+
+### 17.1 Media and profiles
+
+| Issue | Disks | Viewer | Articles files | Stuff | Notes |
+|---|---|---|---|---|---|
+| 8 | 1 | `gv.exe` | `GrapevineArticles` | `GrapevineStuff` (1 tune) | |
+| 9 | 2, booted separately | `gv91`, `gv92` | `GrapevineArticles1`, `…2` | `GrapevineStuff#1`, `#2` (1 tune each) | Both volumes are named `Grapevine 9` |
+| 10 | 3, booted separately | `gv10a`–`c` | `GrapevineArticles#1`–`#3` | `GrapevineStuff#1`–`#3` (1 tune each) | |
+| 11 | 2 | `gv11` | `#1`, `#2` | `GrapevineStuff` (3 tunes; title screen 640 × 256 × 4) | |
+| 12 | 3 | `gv12` | `#1`–`#3` | `GrapevineStuff` (3 tunes) | Has a `GrapevineHeaders` of unknown, apparently encrypted, form; not read |
+| 13 | 3 | `gv13` | `#1`–`#3` | `GrapevineStuff` (3 tunes) | |
+
+- There is no `ClipStore`. Issues 9 and 10 put a separate magazine on each disk, with its own viewer, Stuff file, articles and index ("to load disk two, reset your machine and insert the disk"); a reader MUST treat each such disk as its own profile.
+- Stuff blobs have the layout of 10.1. Their streams begin with `PP20`, or (issues 8–10) with the four bytes `19 CC E7 A2` or `????` in place of the magic; the stream after the magic is unchanged (4.1).
+- The viewers are crunched with the plain-LZ cruncher of 11.4. The hunk-size table is the *n* longwords immediately before the decruncher header, where *n* is the number of hunks the load file declares besides the stub and the packer (4 in `gv8`–`gv12`, 5 in `gv13`, whose fifth is a BSS hunk with a zero entry).
+
+### 17.2 Article records
+
+The articles file is a table as in section 6 (u16 *C*, then 48-byte entries), but each record is one of:
+
+- **`TXT!`**: the four bytes `TXT!` followed by a PowerPacker stream body (efficiency table, data, trailer), i.e. a PowerPacker stream with `TXT!` in place of `PP20`. It unpacks to the article text (9.1 byte conventions; issue 13 texts use only LF).
+- **`GFX!`**: u16 *n* (pictures), then *n* × (u32 offset, u32 length) relative to the record start. Each picture is a `PP20` stream that unpacks to: u16 planes *D*, u16 hires flag (0/1), 32 colour words, then *D* planes of 200 rows, 40 bytes per row (lores, 320 px) or 80 (hires, 640 px).
+
+In `gv13` the table holds one entry past the *C* − 1 counted ones, "Secret Article", opened only by the key sequence in 17.5.
+
+### 17.3 Page renderer (`gv13` 0x1E0E, glyphs 0x2738)
+
+- The page bitmap is 4 planes of 80 × 256 bytes, 0x5000 apart and contiguous; 200 rows are shown. Planes 0–2 hold the colour bits, plane 3 marks flashing pixels.
+- A page is 2 columns of 22 lines at a 9-row pitch, the first line at row 3; the left column starts at byte 0, the right at byte 40. Page *p* draws the left column from the column-start table entry 2*p*, then the right column continuing from where the left one stopped.
+- **Pagination**: *L* = number of bytes below 0x20 in the text. A column-start pointer is recorded every 22 terminators; pages = ⌊(*L* − 1) / 44⌋ + 1.
+- **Lines**: a byte below 0x20 ends a line; a NUL straight after a line end ends the column. There is no clipping: a line longer than its column runs on to the right (and past byte 80 wraps to x = 0 one pixel row lower). Authors rely on this for full-width lines.
+- **Glyphs** are written with byte stores into the planes whose colour bit is set, and into plane 3 if flashing; other planes are left as they are (no occupancy map). Normal glyphs: 16 bytes each, 8 rows, pattern in the odd bytes. Bytes ≥ 0x80 use the 18-byte, 9-row symbol glyphs of the current symbol set.
+- **Codes** (`{` + selector):
+
+| Code | Effect | Scope |
+|---|---|---|
+| `1`–`6` | Ink colour | Reset to 1 at each column start |
+| `7` | Flash on/off | Reset at each line start |
+| `8` | Toggle default font ↔ second font | Line |
+| `9` | Double height: the current font with each row doubled (16 rows) | Line |
+| `A` | Double width (strip of 2-byte glyphs, 16 rows, row stride 0xC0; `{9{A` uses a second strip). Each glyph takes 2 cells and consumes the next byte; a space followed by a printable byte takes 1 cell and draws nothing (signed byte compares) | Line |
+| `B`, `b` | Symbol set Latin-1 / CP437. The letter is then drawn as well (the text pointer isn't advanced) | Column |
+| `C`–`I` | Fonts 0–6 | Line |
+| `0` | Index link: scan up to 79 bytes for `}`, skip repeated `}`, read 3 digits into the line's link slot. Without a `}` the `0` is drawn | — |
+| `{` | A literal `{` | — |
+| other | The `{` is drawn, then the selector as an ordinary character | — |
+
+  `}` is always drawn as `:` (except in double width).
+- **Palette**: fixed per viewer, 20 words for colour 0–19 (colour on), with a mono set for "colour off". Colours 8 + *c* equal *c* (flashing ink), except 8 and 15 = 0. Every 41 frames colours 9–14 are XORed with a 6-word table, so flashing pixels alternate between their ink and black.
+
+### 17.4 Screen and interface (`gv13`)
+
+- **Layout**: lines 40–43 black; 44–54 status strip (background 0x008; text 0xFFF from a 1-plane bitmap, rows 0–7 on lines 46–53); 55 page colour 0; 56–255 page (hires, 4 planes) or picture; 256–262 black; 263–299 control panel (lores, 5 planes; COLOR00 = 0x000; panel palette from the copper, last write wins); 300 black.
+- **Status strip**: left, `NNN - ` and the 40-character title of the selection (`000 - Index`; `NNN - No such page` past the end); right at byte 66, `Page NN of NN` (two digits each, mod 100). Drawn with the page renderer in the default font.
+- **Index**: plain text embedded in hunk 2 (`gv13`: 0x599E, 0x94B4 bytes, 31 pages), drawn by the page renderer. The line under the pointer is highlighted by inverting plane 0 across the full width for 9 rows from row 3 + 9*L* − 1 (*L* = (*y* − 56) / 9), when its link slot is non-zero. Clicking it saves the index page and opens global article NNN − 1. Global numbers run across the disks in order.
+- **Panels**: two, switched by "Other". Hit rectangles as in 12.5. Panel 0: Help, Goto page, First page, Last page, Index. Panel 1: Print (left button article, right button page), Save, Music, Colour on/off, Quit. Print and Save act on text articles only.
+- **Pad**: left/right turn pages (right button: first/last); the page edges do the same. Top square: left button loads the next article, right button steps the selection +1 without loading; bottom square: left button loads selection − 1 (article 0 → index), right button steps −1 (minimum: index). Centre loads the selection. Arrows (`gv13` 0x23AA) copy 4 of each image's 5 planes: left/right 11 rows, top/bottom 9 rows. Left lit when page > 0, right when page < last, bottom when selection ≥ 0, top unless the selection is the last article of its disk (disk 1 always lit).
+- **Keys**: F1/Del index, F2/Help help, F3 print article, Tab print page, F4 save, F5 music, F6 colour, F7/F8 first/last page, F9 goto page, F10 quit, Up selection +1, Down selection −1, Left/Right page, Return load the selection. Digits roll a 3-digit article number into the strip (selection = NNN − 1).
+- **Requester boxes** (0x24D0) are drawn over the page in the colour palette: white interior (plane 0 set, planes 1–3 clear), a black-gapped white outline, and the text drawn by the page renderer with plane 0 inverted (black on white; `{2` red, `{4` blue). Geometry (x byte, y row, width − 1, height − 8): music (20, 80, 40, 80), quit (27, 80, 27, 50), goto (28, 100, 24, 50). Return acts as a click at the pointer.
+  - *Music*: rows of 9 lines from line 161, x 85–235: one per tune, then "kill the noise" (music off). Choosing restarts the tune and shows the index.
+  - *Quit*: OK only at x 152–173, y 161–166; anything else cancels.
+  - *Goto page*: keyboard only, pointer hidden; up to 2 digits, Backspace clears, Esc cancels; an empty or out-of-range number cancels.
+- **Save / print**: plain text: a banner, then each page as 22 rows of the left column (codes removed, `}` → space) padded to 40 plus the right column, each page followed by 80 `-`; save appends a one-column copy.
+- **Intro** (`gv13`): notice, presents, title screens (Stuff blobs 3, 1, 2), each fading in from and out to white; tune 0 starts with the presents screen. There are no fades between articles.
+
+### 17.5 Hidden article
+
+In `gv13`, Esc followed by `ho ho ho` and Return opens the table's uncounted last entry ("Secret Article", 17.2). The strip then reads `071 - No such page`.

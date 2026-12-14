@@ -313,7 +313,7 @@ export const GRAPEVINE_19: IssueProfile = {
 };
 
 /**
- * Issue 13 (SPEC 3.10): the older generation. Articles are TXT!/GFX! records,
+ * Issue 13 (SPEC 17.1): the older generation. Articles are TXT!/GFX! records,
  * there is no ClipStore and no GrapevineHeaders; the viewer reads its index
  * from its own data.
  */
@@ -347,7 +347,7 @@ export const GRAPEVINE_13: IssueProfile = {
 };
 
 /**
- * Issues 8–12 (SPEC 3.10): the same generation as 13. Issues 9 and 10 boot
+ * Issues 8–12 (SPEC 17.1): the same generation as 13. Issues 9 and 10 boot
  * each disk on its own (own viewer, Stuff file and articles: "to load disk two,
  * reset your machine and insert the disk"), so each disk has its own profile.
  */

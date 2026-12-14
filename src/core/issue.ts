@@ -227,7 +227,7 @@ export function loadIssue(diskImages: Uint8Array[], profile: IssueProfile, optio
   }
 
   // ClipStore.
-  // Issues 8–13 have no ClipStore (SPEC 3.10).
+  // Issues 8–13 have no ClipStore (SPEC 17.1).
   const clipStore = profile.clipStore
     ? parseClipStore(requireFile(disks, profile, profile.clipStore), describeRef(profile, profile.clipStore))
     : { unpackedLength: 0, clips: [], find: () => undefined };

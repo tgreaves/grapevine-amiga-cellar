@@ -1,5 +1,5 @@
 /**
- * Article records of Grapevine 8–13 (SPEC 7.8): 'TXT!' texts and 'GFX!'
+ * Article records of Grapevine 8–13 (SPEC 17.2): 'TXT!' texts and 'GFX!'
  * picture sets, in place of the GART containers of later issues.
  *
  * They are returned as GartArticle values so the viewer can treat both
@@ -42,7 +42,7 @@ function article(variant: 'txt' | 'gfx', text: Uint8Array, packed: number, pictu
   };
 }
 
-/** Decode a TXT! or GFX! record (SPEC 7.8). */
+/** Decode a TXT! or GFX! record (SPEC 17.2). */
 export function parseOldRecord(record: Uint8Array, where = 'article'): GartArticle {
   const t = tag(record);
   if (t === 'TXT!') return article('txt', decrunch(record, { where, maxLength: MAX_TEXT_LENGTH }), record.length, null);
@@ -55,7 +55,7 @@ export function parseOldRecord(record: Uint8Array, where = 'article'): GartArtic
     const len = u32(record, 10 + 8 * i, where);
     const w = `${where} picture ${i}`;
     const raw = decrunch(slice(record, off, len, w), { where: w, maxLength: GFX_HEADER + 6 * 16000 });
-    // u16 planes, u16 hires flag, 32 colours, then the planes (gv13 0x304E, SPEC 7.8).
+    // u16 planes, u16 hires flag, 32 colours, then the planes (gv13 0x304E, SPEC 17.2).
     const depth = u16(raw, 0, w);
     const hires = u16(raw, 2, w);
     if (depth < 1 || depth > 6 || hires > 1) throw new GrapevineFormatError(w, `implausible header: ${depth} planes, hires ${hires}`, 0);

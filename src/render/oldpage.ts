@@ -1,5 +1,5 @@
 /**
- * The page renderer of the older viewers (gv8–gv13), SPEC 9.5: a port of
+ * The page renderer of the older viewers (gv8–gv13), SPEC 17.3: a port of
  * gv13's line renderer (0x1E0E) and glyph drawer (0x2738).
  *
  * Unlike gv14 onwards there is no occupancy map and no clipping: a glyph is
@@ -34,7 +34,7 @@ export interface OldGlyphLayout {
   pageOfPages: number;
 }
 
-/** gv13 (SPEC 9.5). */
+/** gv13 (SPEC 17.3). */
 export const OLD_GLYPHS_GV13: OldGlyphLayout = {
   fonts: [0x3b0, 0x9a0, 0xfa0, 0x1590, 0x1b80, 0x2170, 0x2760],
   secondFont: 0x9a0,

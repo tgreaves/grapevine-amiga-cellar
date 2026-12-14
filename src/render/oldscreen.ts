@@ -1,6 +1,6 @@
 /**
  * Screen compositor for the older viewers (gv8–gv13), after gv13's copper
- * list at H1+0 (SPEC 12.7). Output covers PAL lines 40–300 like composeScreen.
+ * list at H1+0 (SPEC 17.4). Output covers PAL lines 40–300 like composeScreen.
  *
  * Lines 40–43 black; 44–54 the status strip (background 0x008, text 0xFFF on
  * 46–53); 55 page colour 0; 56–255 the page (hires, 4 planes, 200 rows) or a
@@ -17,7 +17,7 @@ const PANEL_LAST = 299;
 const PANEL_BYTES = 40;
 const PANEL_PLANE = 0x5f0;
 
-/** Pad arrow: panel offset, lit and dim images in hunk 2, rows (SPEC 12.7). */
+/** Pad arrow: panel offset, lit and dim images in hunk 2, rows (SPEC 17.4). */
 export interface OldPadArrow { at: number; lit: number; dim: number; rows: number }
 export interface OldPadLayout {
   left: OldPadArrow; right: OldPadArrow; top: OldPadArrow; bottom: OldPadArrow;

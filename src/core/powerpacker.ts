@@ -22,7 +22,7 @@ export interface DecrunchOptions {
 /**
  * Stream magics. Besides PowerPacker's own PP20/PPAK, Grapevine 8–13 put other
  * four-byte tags in the same place, with the stream unchanged after them
- * (SPEC 3.10): 'TXT!' on article texts, 0x19CCE7A2 and '????' on GrapevineStuff
+ * (SPEC 17.1): 'TXT!' on article texts, 0x19CCE7A2 and '????' on GrapevineStuff
  * blobs in issues 8–10.
  */
 export type PowerPackerMagic = 'PP20' | 'PPAK' | 'TXT!' | 'LSD1' | '????';

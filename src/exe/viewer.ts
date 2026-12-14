@@ -49,7 +49,6 @@ const HUNK_BSS = 0x3eb;
 const HUNK_RELOC32 = 0x3ec;
 const HUNK_SYMBOL = 0x3f0;
 const HUNK_END = 0x3f2;
-const SPRITE_COLOURS = [0x00f, 0x000, 0x77f, 0xaaf];
 
 interface RawHunk { type: number; data: Uint8Array; relocs: Map<number, number[]> }
 
@@ -204,7 +203,6 @@ function panelPaletteFromCopper(h1: Uint8Array): number[] {
     }
   }
   if (!seen) throw new Error('viewer: panel palette not found in copper list');
-  pal.splice(16, 4, ...SPRITE_COLOURS);
   return pal;
 }
 

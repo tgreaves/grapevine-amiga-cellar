@@ -155,13 +155,12 @@ export function composeScreen(input: ScreenInput): Uint8ClampedArray<ArrayBuffer
  * lit or dimmed, copied into the shown panel (0x3B5A: 2 bytes per row, rows
  * 40 bytes apart, planes 0x5F0 apart; source rows follow one another).
  */
-export interface PadArrow { at: number; lit: number; dim: number }
+/** `rows`: rows in this arrow's image (default 9; 8 for the GV14 side arrows). */
+export interface PadArrow { at: number; lit: number; dim: number; rows?: number }
 export interface PadLayout {
   left: PadArrow; right: PadArrow; top: PadArrow; bottom: PadArrow;
   /** Which way the top square moves through the articles (issue 19: next; 20–21: previous). */
   top_moves: 'previous' | 'next';
-  /** Rows per arrow image (9; 8 in GV14). */
-  rows?: number;
 }
 
 /** GV20/GV21 (0x3B88). */
@@ -173,14 +172,13 @@ export const PAD_GV21: PadLayout = {
   top_moves: 'previous',
 };
 
-/** GV14 (0x3B30): smaller 8-row arrow images, at their own positions. */
+/** GV14 (0x3B30): 8-row side arrows (move.w #7,d1), 9-row top and bottom (#8), at their own positions. */
 export const PAD_GV14: PadLayout = {
-  left: { at: 0x27b, lit: 0x48, dim: 0xe8 },
-  right: { at: 0x27e, lit: 0x98, dim: 0x138 },
+  left: { at: 0x27b, lit: 0x48, dim: 0xe8, rows: 8 },
+  right: { at: 0x27e, lit: 0x98, dim: 0x138, rows: 8 },
   top: { at: 0xed, lit: 0x188, dim: 0x23c },
   bottom: { at: 0x3e5, lit: 0x1e2, dim: 0x296 },
   top_moves: 'next',
-  rows: 8,
 };
 
 /** GV15 (0x3B7C): as Gv19, but the top arrow is a row lower too. */
@@ -208,7 +206,7 @@ function panelWithArrows(input: ScreenInput): Uint8Array {
     const a = input.padLayout[name];
     let src = input.pad[name] ? a.lit : a.dim;
     for (let k = 0; k < 5; k++) {
-      for (let r = 0; r < (input.padLayout.rows ?? 9); r++) {
+      for (let r = 0; r < (a.rows ?? 9); r++) {
         const o = k * PANEL_PLANE + a.at + r * PANEL_BYTES;
         panel[o] = input.h2[src] ?? 0;
         panel[o + 1] = input.h2[src + 1] ?? 0;

@@ -159,7 +159,7 @@ Added 2026-12-14 (Internet Archive `grapevine-15`, MD5s verified). Release date 
 Added 2026-12-14 (Internet Archive `grapevine-14`, MD5s verified). Release date 25-02-93.
 
 - 3 disks (`GV14a`–`GV14c`), 3 sections (54, 175, 109 articles), all older variants: 326 `TEXT, CLIP, PALT, MISC` and 12 picture articles without `LOCL`. Pictures also appear inside text articles (7.7). 63 clips. Three 320 × 256 × 5 screens. Modules "grapevine15", "enigmatic feelings", "happiness island". A different panel design (blue buttons labelled "!", "Page ?", "first Page", "last Page", a MENU swap)
-- Viewer `gv14` (lower case): Huffman-crunched, an older build. **All hunk 2 glyph tables move**: the pad-arrow images at its start are 8 rows (0x50 bytes) instead of 9, so the fonts start at 0x2F0 (12 fonts 0x5F0/0x600 apart as before) and the later tables shift too (`GLYPHS_GV14`). The status strip and requesters MUST use the issue's own font offsets. Pad arrows at 0x27B, 0x27E, 0xED, 0x3E5, 8 rows each; the top square moves to the next article
+- Viewer `gv14` (lower case): Huffman-crunched, an older build. **All hunk 2 glyph tables move**: the side pad-arrow images at its start are 8 rows (0x50 bytes) instead of 9, so the fonts start at 0x2F0 (12 fonts 0x5F0/0x600 apart as before) and the later tables shift too (`GLYPHS_GV14`). The status strip and requesters MUST use the issue's own font offsets. Pad arrows at 0x27B, 0x27E (8 rows, `move.w #7,d1`), 0xED, 0x3E5 (9 rows, `move.w #8,d1`) [C]; the arrow images are 0x50 or 0x5A bytes apart accordingly; the top square moves to the next article
 
 ## 4. PowerPacker compression
 
@@ -790,7 +790,7 @@ The viewer drives the display with its own copper lists (`GV21` hunk 1). Display
 
 ### 12.5 Control panels and hit areas [C]
 
-Two 320 × 38 lores panels, 5 bitplanes each, at hunk 1 + 0x15C18 and 0x179C8 (pointer table at hunk 1 + 0x15C10). Panel palette: copper colours 1–15 and 20–31 (hunk 1 + 0x190–0x1F8); colours 16–19 are the sprite colours 0x00F, 0x000, 0x77F, 0xAAF; colour 0 black.
+Two 320 × 38 lores panels, 5 bitplanes each, at hunk 1 + 0x15C18 and 0x179C8 (pointer table at hunk 1 + 0x15C10). Panel palette: copper colours 1–31 set after the WAIT for line 262 (hunk 1 + 0x190–0x1F8), including 16–19 (in issues 19–21 these equal the sprite colours 0x00F, 0x000, 0x77F, 0xAAF, but each viewer sets its own: GV14 0x000, 0x020, 0xFFF, 0xAAA) [C]; colour 0 black.
 
 | Panel | Button 1 | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|---|

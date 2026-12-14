@@ -237,7 +237,8 @@ function draw(): void {
     picture,
     palette: state.fadeBg >= 0 ? [state.fadeBg, ...pagePalette(art).slice(1)] : pagePalette(art),
     statusInk: state.statusInk,
-    flashOn: state.flashOn,
+    // 0x558E: MISC m2 non-zero switches the colour-7 flash off (SPEC 7.5).
+    flashOn: state.flashOn || (art.misc.m2 ?? 0) !== 0,
     colourOff: state.colourOff,
     panel: state.panel,
     panels: L.assets.panels,
@@ -372,7 +373,9 @@ function musicReq(): void {
     kind: 'music', input: '', toggles: [p === 0, p === 1, p === 2, p < 0],
     ok: (r) => {
       const i = r.toggles!.indexOf(true);
-      if (i < 0 || i >= 3) music.stop(); else music.play(state.loaded!.issue, i);
+      const want = i < 0 || i >= 3 ? -1 : i;
+      // 0x0EB4: choosing the tune already playing changes nothing.
+      if (want !== music.playing) { if (want < 0) music.stop(); else music.play(state.loaded!.issue, want); }
       draw();
     },
   });

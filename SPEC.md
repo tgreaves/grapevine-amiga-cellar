@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | SPEC.md, grapevine-amiga-cellar project |
-| **Version** | 0.9 (draft) |
+| **Version** | 0.10 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |
 | **Evidence base** | Both issues complete. Issue 20: `adf/grapevine20-1.adf`, SHA-256 `ca4fd3d1ad86bfee9866fb84075793114a94cc8397a800b8d74cc56f4b5fbe85`; `adf/grapevine20-2.adf`, SHA-256 `2d27f85df28e3f162248bd7642bea572c3e54acd26e8f01f50f658ce03f70032`. Issue 21, disk 1: `adf/grapevine21-1.adf`, SHA-256 `8be0177bca2259a7951c41df4b6e5894a7b97e3f81261ac7baf9c02c7a3d5c83`. Disk 2: `adf/grapevine21-2.adf`, SHA-256 `bcea6d390b5c0f7c16cd956ed7af7c581e3ef9e97cc493d83722a98ccbf72d11` |
@@ -21,6 +21,7 @@
 | 0.7 | 2026-12-14 | `GV20` decrunched (11.4): same program as `GV21`; per-issue viewer offsets tabulated; issue 20 panels and index confirmed different. OQ-17 closed |
 | 0.8 | 2026-12-14 | Corrections found while building the TypeScript core: uncounted table slots (5.3, 5.5), other PowerPacker offset-width tables (4.1), `LOCL` prefix (7.6), set B exceptions (7.4), RLE overrun (8.3), font offset wording (11.2), missing `HUNK_END` (11.4), and minor wording |
 | 0.9 | 2026-12-14 | Requesters (12.6), index hover highlight (12.4), article-open fades (12.5), intro wait (12.3). OQ-1 closed |
+| 0.10 | 2026-12-14 | `MISC` m1 and m2 meanings from the code (7.5); OQ-8 closed |
 
 ## 1. Scope
 
@@ -302,8 +303,8 @@ Data is 6 bytes (`u16 m0, u16 m1, u16 m2`) in current-variant articles, and 4 by
 | Field | Status | Observed values / meaning |
 |---|---|---|
 | `m0` | [I] | Line count − 1. Issue 21 (214 articles): equals the text's newline count − 1 in 178; is larger in 12 (e.g. *PD Libraries Read This!*: `m0` = 131, 118 newlines); is smaller in 24. *m0* + 1 is a multiple of 44 in 184. Issue 20 (240 table articles): equal in 207; a multiple of 44 in 213 |
-| `m1` | [I] | 0xFFFF marks a picture article (7.7), the only non-zero value in either issue [V] |
-| `m2` | [U] | Current variant only. 0, except 255 in issue 21's *Plans for Grapevine* |
+| `m1` | [C] | Loaded into hunk 3 + 0x1D52 (0x5D2A). Non-zero (0xFFFF marks a picture article, 7.7) makes the viewer skip page 0 and show page numbers without the +1 (0x3936, 0x3D38) |
+| `m2` | [C] | Loaded into hunk 3 + 0x1D54 (0x5D36). **Non-zero switches the colour-7 flash off** (0x558E). Set (0x00FF) on the issue 21 index and on *Plans for Grapevine* |
 
 ### 7.6 `LOCL`: per-page ("local") palettes
 
@@ -846,7 +847,7 @@ The code hunk is identical in both viewers, so a reader finds each definition th
 | OQ-5 | *Largely resolved in 0.5 (9.3):* title-font strips located. Still open: exact row strides of the double-width and `O` strips, to be confirmed by rendering | Render the strips |
 | OQ-6 | *Resolved in 0.5 (9.1):* bytes ≥ 0x80 use the Latin-1 or CP437 symbol sets; control bytes below 0x20 end the line | n/a |
 | OQ-7 | *Resolved in 0.6:* 41 frames per state (7.4) | n/a |
-| OQ-8 | `MISC` fields `m1` (always 0) and `m2` (0, or 255 once) | Disassembly |
+| OQ-8 | *Resolved in 0.10:* `m1` = skip page 0 (pictures); `m2` = no flashing (7.5) | n/a |
 | OQ-9 | *Resolved in 0.2/0.3:* every article is a GART container. Adverts are text pages with per-page palettes; pictures use `PINF`/`PICS` (7.7). Why the viewer has IFF ILBM parsing (the screens are raw, pictures are `KLIP`) is still unexplained; possibly for the print/save-graphics function | Disassembly |
 | OQ-10 | Index numbering base (0 or 1) and how the 2 sections are presented | Emulator |
 | OQ-11 | *Resolved in 0.5:* fonts are selected by `C`–`N`, not `A`–`L` | n/a |

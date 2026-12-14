@@ -122,6 +122,40 @@ export const GRAPEVINE_20: IssueProfile = {
   },
 };
 
+export const GRAPEVINE_17: IssueProfile = {
+  id: 'grapevine-17',
+  issue: 17,
+  released: '1993-10-09',
+  volumes: ['GV17a', 'GV17b', 'GV17c'],
+  executable: { disk: 0, name: 'Gv17', crunched: true },
+  clipStore: { disk: 0, name: 'ClipStore' },
+  stuff: { disk: 0, name: 'GrapevineStuff' },
+  sections: [
+    { section: 1, file: { disk: 0, name: 'GrapevineArticles#1' } },
+    { section: 2, file: { disk: 1, name: 'GrapevineArticles#2' } },
+    { section: 3, file: { disk: 2, name: 'GrapevineArticles#3' } },
+  ],
+  // Not article indexes: an Amiga executable and random bytes under index-like names.
+  ignoredFiles: [
+    { disk: 1, name: '--GrapevineHeaders#2--' },
+    { disk: 2, name: '--GrapevineHeaders#3--' },
+  ],
+  stuffBlobs: [
+    { index: 0, kind: 'module' },
+    { index: 1, kind: 'screen', role: 'presents', width: 320, height: 256, depth: 5, description: '"LSD Present"' },
+    { index: 2, kind: 'screen', role: 'title', width: 320, height: 256, depth: 5, description: '"Grapevine 17" tiger title' },
+    { index: 3, kind: 'screen', role: 'notice', width: 320, height: 256, depth: 5, description: 'PD notice (release date 09-10-93)' },
+    { index: 4, kind: 'module' },
+    { index: 5, kind: 'module' },
+  ],
+  screenOrder: ['presents', 'title', 'notice'],
+  fonts: {
+    kind: 'borrowed',
+    fromProfile: 'grapevine-21',
+    reason: "Gv17 is crunched and the core library does not unpack executables. The viewer app reads Gv17's own fonts via src/exe/viewer.ts; its glyph tables are at the same offsets as GV21's",
+  },
+};
+
 export const GRAPEVINE_18: IssueProfile = {
   id: 'grapevine-18',
   issue: 18,
@@ -188,6 +222,7 @@ export const GRAPEVINE_19: IssueProfile = {
 };
 
 export const PROFILES: Readonly<Record<string, IssueProfile>> = {
+  [GRAPEVINE_17.id]: GRAPEVINE_17,
   [GRAPEVINE_18.id]: GRAPEVINE_18,
   [GRAPEVINE_19.id]: GRAPEVINE_19,
   [GRAPEVINE_20.id]: GRAPEVINE_20,

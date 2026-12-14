@@ -129,6 +129,14 @@ Added 2026-12-14 (Internet Archive `grapevine-18`, MD5s verified). Release date 
 - The viewer `Gv18` uses a **second cruncher**, a plain LZ scheme (no Huffman tables) with the same stub layout. Both crunchers begin `lea hdr(pc),a2`; the header (`u32` unpacked size, `u32` packed size, data) is at that target and the hunk-size table 0x14 bytes before it. The LZ stub is recognised by `moveq #0,d4` (0x7800) at stub offset 0x22. In it, a set flag bit is a literal byte; otherwise a length prefix (1, 2, 4 or 8 extra bits, bases 1, 3, 7, 0x17) gives *n*, where *n* = 0x16 means a literal run of 15 + (5 or 14 bits) bytes, and *n* > 0x16 is reduced by one; a distance prefix selects 9 bits + 0x20, 5 bits + 0, or 14 bits + 0x220; the copy is *n* + 1 bytes. Reference: `src/exe/unpack.ts`
 - Unpacked, `Gv18` is the same build family as `Gv19` (same relocation counts; same pad layout and hit areas; glyph tables at `GV21`'s offsets)
 
+### 3.6 Issue 17 [V, C]
+
+Added 2026-12-14 (Internet Archive `grapevine-17`, MD5s verified). Release date 09-10-93.
+
+- 3 disks (`GV17a`–`GV17c`), 3 sections (100, 169, 87 articles), all `GART`; 15 picture articles. 47 clips. Three 320 × 256 × 5 screens. Modules "spacey-synthesizer", "gv17", "lazer dance"
+- `--GrapevineHeaders#2--` and `--GrapevineHeaders#3--` (plain hyphens, not soft hyphens) are filler (an Amiga executable; random bytes), not indexes
+- Viewer `Gv17`: same family as `Gv18`/`Gv19` (pad layout, hit areas, glyph offsets). Its music requester is titled **CHOOSE MUSIC**, so requester recognition MUST accept both CHOOSE MUSIC and SELECT MUSIC
+
 ## 4. PowerPacker compression
 
 Most data is compressed with PowerPacker [V]. A reader MUST implement the decompressor below.

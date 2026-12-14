@@ -21,7 +21,7 @@ export type RequesterName =
  * needs no per-build code offsets. Order matters: more specific first.
  */
 const REQUESTER_TITLES: [RequesterName, string][] = [
-  ['continueSearch', 'OK TO CONTINUE'], ['quit', 'OK TO'], ['music', 'SELECT MUSIC'],
+  ['continueSearch', 'OK TO CONTINUE'], ['quit', 'OK TO'], ['music', 'SELECT MUSIC'], ['music', 'CHOOSE MUSIC'],
   ['search', 'ENTER TEXT'], ['goto', 'ENTER PAGE'], ['message', 'ERROR'],
   ['notFound', 'Search string not found'], ['printing', 'PRINTING ARTICLE'],
   ['saving', 'SAVING ARTICLE'], ['output', 'OUTPUT ARTICLE'], ['searching', 'SEARCHING'],

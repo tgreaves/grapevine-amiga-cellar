@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | SPEC.md, grapevine-amiga-cellar project |
-| **Version** | 0.5 (draft) |
+| **Version** | 0.6 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |
 | **Evidence base** | Both issues complete. Issue 20: `adf/grapevine20-1.adf`, SHA-256 `ca4fd3d1ad86bfee9866fb84075793114a94cc8397a800b8d74cc56f4b5fbe85`; `adf/grapevine20-2.adf`, SHA-256 `2d27f85df28e3f162248bd7642bea572c3e54acd26e8f01f50f658ce03f70032`. Issue 21, disk 1: `adf/grapevine21-1.adf`, SHA-256 `8be0177bca2259a7951c41df4b6e5894a7b97e3f81261ac7baf9c02c7a3d5c83`. Disk 2: `adf/grapevine21-2.adf`, SHA-256 `bcea6d390b5c0f7c16cd956ed7af7c581e3ef9e97cc493d83722a98ccbf72d11` |
@@ -17,6 +17,7 @@
 | 0.3 | 2026-12-14 | Issue 20 added (2 disks, 240 indexed articles). Issue profiles introduced (3.3); screen sizes and the executable differ between issues. The `GrapevineHeaders` copy can be stale (5.5) and articles can exist outside the file's table (6). Picture articles specified (`PINF`/`PICS`/`KLIP`, 7.7). Clip selector rule confirmed with slots 2–5. Code `{M` added. OQ-14 to OQ-17 added |
 | 0.4 | 2026-12-14 | Original interface required per issue (13.6, R20–R23); R11 tightened to original control semantics; OQ-1 and OQ-17 marked blocking |
 | 0.5 | 2026-12-14 | `GV21` disassembled (hunk 0, with relocations). Section 9 rewritten from the code, with new tag [C]: font codes are `C`–`N` (not `A`–`L`); `9` = double height and `A` = double width; title fonts located; bytes ≥ 0x80 use Latin-1/CP437 symbol sets; stray braces drop only the `{`; clip orientation bits; column-reset rule; occupancy map. Screen layout from the copper list (12.3). OQ-4, -5, -6, -11, -12, -13 closed; OQ-1 largely answered; OQ-18 added |
+| 0.6 | 2026-12-14 | From the code: the index is a pre-built `GART` article embedded in `GV21` (12.4); `{0` is the index link code; control panels, hit areas, status strip and its colours (12.3, 12.5); colour 7 flashes against colour 0 every 41 frames, not against `PALT` set B (7.4); `KLIP` mode byte `L` = lores (7.7). OQ-7, -15, -18 closed |
 
 ## 1. Scope
 
@@ -285,7 +286,8 @@ Issue 20 counts include the 2 recovered articles (section 6). The older variant 
 - In 450 of the 454 articles, set B matches set A except possibly colour 7, which is either colour 7 or colour 0 of set A [V]. The exceptions:
   - issue 20's *Advert Aditor Adverts*, where B differs slightly in colours 0 and 2, presumably a stale copy
   - the picture article (7.7), where B holds colours 0–7 of the picture palette
-- Colour 7 flashes between A7 and B7 [I]. This follows AdItor's documentation: "The last colour is flashing between the background colour (first colour) and this one"
+- Colour 7 flashes by XOR-ing copper `COLOR07` with (colour 0 XOR colour 7) every 41 vertical blanks, about 0.82 s per state at 50 Hz (0x559A–0x55BE). It therefore alternates between colour 7 and colour 0 of the palette in use; **set B is not used by the viewer** [C]. Set B presumably reflects AdItor's palette editor, which shows the flash state [I]
+- The page background fades in, and is capped at 0xCCC (0x4032–0x4064) [C]
 - Colour 0 is the page background. Colours 1–7 are text and clipart colours [I]
 
 ### 7.5 `MISC`
@@ -346,11 +348,12 @@ The expanded stream:
 | Offset | Type | Field | Status |
 |---|---|---|---|
 | 0 | `u16` | *F* = 4 + expanded length (as in 8.2) | [V] |
-| 2 | `u16` | Mode, 0x4C02 in all 4 pictures. Low byte = number of bitplanes *D* | [I]: renders correctly with *D* = 2. High byte [U] (OQ-15) |
+| 2 | `u16` | Mode: high byte `L` (0x4C) = low resolution, 40 bytes per row; otherwise high resolution, 80 bytes per row. Low byte = number of bitplanes *D* (0x3EBA–0x3ED8) | [C] |
 | 4 | 32 × `u16` | Palette, `0x0RGB` | [V] |
 | 68 | … | *D* bitplanes, plane after plane, 40 bytes (320 pixels) per row | [V]: rendered |
 
-- Height = remaining bytes / (40 × *D*). All 4 pictures are 320 × 200 pixels in 2 bitplanes (16,000 bytes) [V]
+- The viewer shows pictures 200 rows tall (`mulu #$C8`, 0x3EDE) [C]. All 4 pictures are 320 × 200 pixels in 2 bitplanes (16,000 bytes) [V]
+- A picture replaces the page band: the copper's page bitplane pointers and data-fetch registers are switched to the picture (0x3E74–0x3F46) [C]
 - The 4 pictures share one palette. Colours 0–7 equal the article's `PALT` set B [V]
 - Each picture is assumed to be shown as one page, in `PINF` order [I]. How the original displays a 320-pixel low-resolution picture in its high-resolution page is [U] (OQ-14)
 
@@ -492,11 +495,11 @@ A control code is `{` (0x7B) followed by one selector byte (dispatcher at 0x2144
 | `B` / `b` | Select the symbol set for bytes ≥ 0x80: `B` ISO-8859-1 (default), `b` code page 437 (9.1) | Until changed; resets to `B` per column |
 | `C`–`N` | Select text font 0–11 (11.2): `C` = 0 (standard, hunk 2 + 0x318), `D` = 1 (italic), … `N` = 11 | Until changed; resets to `C` per column |
 | `j` | Clip marker. A following `{` + byte ≥ 0x80 places a clip (9.4) | n/a |
-| `0` | Parses `}}` and 3 digits (0x38D6). Never used in issues 20 and 21; purpose [U] (OQ-18) | n/a |
+| `0` | **Index link** (0x38D6): reads ahead to the next `}` (skipping repeats), parses the 3 digits after it, and stores the number as the line's link target (table at hunk 2 + 0x12E86, one word per line). Used only in the index article (12.4). The text is drawn normally, so the `}NNN` stays visible | n/a |
 | anything else | The `{` is dropped and the selector byte is drawn as an ordinary character | n/a |
 
 Further rules [C]:
-- `}` is drawn as `:` while the viewer is in a mode flagged at hunk 3 + 0x1E2C (OQ-18); otherwise as `}`
+- `}` is drawn as `:` while the index is shown (current article number at hunk 3 + 0x1E2C = −1); otherwise as `}`
 - `{A`, `{9`, `{O` and `{P` call a look-ahead (0x1D3C) that skips spaces and codes to the next printable character on the line
 - Stray braces written as punctuation therefore lose only the `{`: `{thats … }` displays as `thats … }`, `{RAH}` as `RAH}`, and `{{` as `{` (OQ-13 resolved)
 
@@ -696,6 +699,34 @@ The viewer drives the display with its own copper lists (`GV21` hunk 1). Display
 
 **Intro screens** (copper list at hunk 1 + 0x0238, installed at 0x01FC): lores 320 × 256, 5 bitplanes, from hunk 1 + 0xAD0 with planes 0x2800 apart. This matches issue 20's screens directly; issue 21's two hires screens (10.2) imply a variant setup [I].
 
+### 12.4 Index screen [C]
+
+- In index mode the viewer copies a **pre-built `GART` article embedded in `GV21`** (hunk 2 + 0x1052E, 0x208A bytes) and displays it like any article (0x5B70–0x5BB6). Its `TEXT` is 705 lines, with its own palette and clip (`gv.gpk`)
+- Entries are full-width lines of the form `{0 NNN: Title … Author }NNN`. NNN is the displayed number, 0-based across all sections (`000: Index`, `001: Help`, … section 2 starts at 011). Clicking line *r* of the left column opens article (link − 1); a link of 0 is inert (0x0936–0x098A)
+- The index is therefore issue-specific content inside the executable. For issue 20 it must be recovered from the decrunched `GV20` (OQ-17)
+
+### 12.5 Control panels and hit areas [C]
+
+Two 320 × 38 lores panels, 5 bitplanes each, at hunk 1 + 0x15C18 and 0x179C8 (pointer table at hunk 1 + 0x15C10). Panel palette: copper colours 1–15 and 20–31 (hunk 1 + 0x190–0x1F8); colours 16–19 are the sprite colours 0x00F, 0x000, 0x77F, 0xAAF; colour 0 black.
+
+| Panel | Button 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| 1 | Help | Goto | Page back | Page forward | Index | Other panel |
+| 2 | Search | Output | Music | Colour on/off | Quit | Other panel |
+
+Mouse hit rectangles (mouse x in lores pixels 0–319; y in the viewer's line units, where the page band is 56–260), from the dispatcher at 0x098E–0x1148:
+
+| Area | x | y |
+|---|---|---|
+| Buttons 1–6 | 4–46, 50–91, 95–136, 140–180, 186–226, 230–272 | 267–293 |
+| Article pad up / down | 295–304 | 267–274 / 286–293 |
+| Article pad left / centre / right | 284–293 / 295–303 / 305–314 | 276–284 |
+| Page edges back / forward | ≤ 20 / 294–317 | 56–260 |
+
+The page edges and page buttons step one page; with the right mouse button held (POTINP bit 2) they jump to the first or last page.
+
+**Status strip** (12 lines, 1 bitplane, hires, hunk 1 + 0x688): text in font 2 (`E`), drawn at strip row 0. Left: `NNN - <title>` (hunk 2 + 0x12E04); at byte 0x42 (x = 528): `Page NN of NN` (0x392A). Colours (0x40A0–0x40E6, 0x5C2A): strip background = page colour 0 stepped twice towards black; the 1-pixel rules on lines 40 and 55 = page colour 0 stepped four times towards white; strip text fades up to 0xFFF. A step moves each RGB nibble one unit towards the target (0x40EE)
+
 ## 13. Web recreation requirements
 
 ### 13.1 Architecture
@@ -762,7 +793,7 @@ The viewer drives the display with its own copper lists (`GV21` hunk 1). Display
 | OQ-4 | *Resolved in 0.5 (9.4):* bits 5–6 of the clip selector give mirror / flip / both | n/a |
 | OQ-5 | *Largely resolved in 0.5 (9.3):* title-font strips located. Still open: exact row strides of the double-width and `O` strips, to be confirmed by rendering | Render the strips |
 | OQ-6 | *Resolved in 0.5 (9.1):* bytes ≥ 0x80 use the Latin-1 or CP437 symbol sets; control bytes below 0x20 end the line | n/a |
-| OQ-7 | Flash rate of colour 7 | Emulator |
+| OQ-7 | *Resolved in 0.6:* 41 frames per state (7.4) | n/a |
 | OQ-8 | `MISC` fields `m1` (always 0) and `m2` (0, or 255 once) | Disassembly |
 | OQ-9 | *Resolved in 0.2/0.3:* every article is a GART container. Adverts are text pages with per-page palettes; pictures use `PINF`/`PICS` (7.7). Why the viewer has IFF ILBM parsing (the screens are raw, pictures are `KLIP`) is still unexplained; possibly for the print/save-graphics function | Disassembly |
 | OQ-10 | Index numbering base (0 or 1) and how the 2 sections are presented | Emulator |
@@ -770,10 +801,10 @@ The viewer drives the display with its own copper lists (`GV21` hunk 1). Display
 | OQ-12 | *Resolved in 0.5:* `M` and `N` are fonts 10 and 11; `b` selects the CP437 symbol set | n/a |
 | OQ-13 | *Resolved in 0.5:* only the `{` is dropped; the selector is drawn as an ordinary character | n/a |
 | OQ-14 | How picture pages are shown: the meaning of `PINF` keys 0, 2, 4, 6; low resolution in a high-resolution page; page count | Emulator, issue 20 *Checkmate: part 1* |
-| OQ-15 | High byte of the `KLIP` mode word (0x4C) | More picture samples; disassembly |
+| OQ-15 | *Resolved in 0.6:* `L` = lores (7.7) | n/a |
 | OQ-16 | Whether the issue 20 viewer listed or loaded the 2 articles that are missing from the file's own table (5.5) | Emulator, issue 20 index, end of section 2 |
 | OQ-17 | Cruncher used for `GV20`, and font/panel locations once it is decrunched. **Blocking for R21 on issue 20** | Identify the stub; decrunch; or run it in an emulator and dump memory |
-| OQ-18 | Purpose of `{0` (parses `}}` + 3 digits; unused in issues 20–21) and of the mode at hunk 3 + 0x1E2C that turns `}` into `:` | Code analysis |
+| OQ-18 | *Resolved in 0.6:* `{0` is the index link code; the `}`→`:` mode is index mode | n/a |
 
 ## 15. Reference implementation (non-normative)
 

@@ -4,7 +4,10 @@ import { loadIssue, getProfile, GRAPEVINE_20, GRAPEVINE_21, PROFILES, GrapevineI
 
 describe('loadIssue', () => {
   test('profiles are registered by id', () => {
-    expect(Object.keys(PROFILES).sort()).toEqual(['grapevine-14', 'grapevine-15', 'grapevine-16', 'grapevine-17', 'grapevine-18', 'grapevine-19', 'grapevine-20', 'grapevine-21']);
+    expect(Object.keys(PROFILES).sort()).toEqual([
+      'grapevine-10a', 'grapevine-10b', 'grapevine-10c', 'grapevine-11', 'grapevine-12', 'grapevine-13', 'grapevine-14', 'grapevine-15',
+      'grapevine-16', 'grapevine-17', 'grapevine-18', 'grapevine-19', 'grapevine-20', 'grapevine-21', 'grapevine-8', 'grapevine-9a', 'grapevine-9b',
+    ]);
     expect(getProfile('grapevine-21')).toBe(GRAPEVINE_21);
     expect(() => getProfile('grapevine-22')).toThrow(/no issue profile/);
   });
@@ -75,7 +78,7 @@ describe('loadIssue', () => {
     }
     expect(patched).toBe(true);
     expect(() => loadIssue([img], GRAPEVINE_21)).toThrow(GrapevineFormatError);
-    expect(() => loadIssue([img], GRAPEVINE_21)).toThrow(/entry 1 "Grapevine 21 Editorial" does not start with GART magic/);
+    expect(() => loadIssue([img], GRAPEVINE_21)).toThrow(/entry 1 "Grapevine 21 Editorial" does not start with GART, TXT! or GFX! magic/);
   });
 
   test('notes record stale copies, recovery and deviations', () => {

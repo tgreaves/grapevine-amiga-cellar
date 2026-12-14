@@ -270,3 +270,45 @@ export function highlightOldLine(bm: OldPageBitmap, line: number): OldPageBitmap
   for (let y = 0; y < 9; y++) for (let b = 0; b < OLD_ROW; b++) mem[base + y * OLD_ROW + b] ^= 0xff;
   return { mem, links: bm.links };
 }
+
+/** A requester box (0x24D0): position in bytes/rows, width − 1 bytes, height − 8 rows. */
+export interface OldBox { x: number; y: number; d2: number; d3: number }
+
+/**
+ * Draws a requester box over the page (0x24D0): white interior (plane 0 set,
+ * planes 1–3 clear), a black-gapped white outline, then `text` (lines ended by
+ * NUL, the list by an empty line) rendered inverted at row y + 7, byte x + 2.
+ */
+export function drawOldBox(bm: OldPageBitmap, h2: Uint8Array, g: OldGlyphLayout, box: OldBox, text: Uint8Array): OldPageBitmap {
+  const out: OldPageBitmap = { mem: bm.mem.slice(), links: bm.links.slice() };
+  const m = out.mem;
+  const { x, y, d2, d3 } = box;
+  const last = y + d3 + 7;
+  for (let r = y; r <= last; r++) {
+    for (let b = x; b <= x + d2; b++) {
+      const o = r * OLD_ROW + b;
+      m[o] = 0xff;
+      for (let k = 1; k < 4; k++) m[k * OLD_PLANE + o] = 0;
+    }
+    const row = (l: number, mid: number, rt: number) => {
+      m[r * OLD_ROW + x] = l;
+      for (let b = x + 1; b < x + d2; b++) m[r * OLD_ROW + b] = mid;
+      m[r * OLD_ROW + x + d2] = rt;
+    };
+    if (r === y || r === last) row(0, 0, 0);
+    else if (r === y + 1 || r === last - 1) row(0x3f, 0xff, 0xfc);
+    else if (r === y + 2 || r === y + 3 || r === last - 3 || r === last - 2) row(0x30, 0x00, 0x0c);
+    else row(0x30, 0xff, 0x0c);
+  }
+  const t = new Uint8Array(text.length + 2);
+  t.set(text);
+  new Renderer(out, t, h2, g, 0xff).column((y + 7) * OLD_ROW + x + 2, 0, 44, 22);
+  return out;
+}
+
+/** The NUL-separated lines of a box text in hunk 2, up to its empty line. */
+export function boxText(h2: Uint8Array, at: number): Uint8Array {
+  let p = at;
+  while (p < h2.length && !(h2[p] === 0 && (h2[p + 1] === 0 || p === at))) p++;
+  return h2.slice(at, p + 2);
+}

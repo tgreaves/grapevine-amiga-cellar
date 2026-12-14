@@ -338,7 +338,7 @@ export const GRAPEVINE_13: IssueProfile = {
     { index: 4, kind: 'module' },
     { index: 5, kind: 'module' },
   ],
-  screenOrder: ['presents', 'title', 'notice'],
+  screenOrder: ['notice', 'presents', 'title'], // gv13 0x04D4–0x0538
   fonts: {
     kind: 'borrowed',
     fromProfile: 'grapevine-21',

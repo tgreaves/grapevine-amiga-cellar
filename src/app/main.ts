@@ -3,14 +3,19 @@
  * each issue's own data (SPEC 12, 13.6). Deviations are logged in
  * DEVIATIONS.md.
  */
-import { GRAPEVINE_14, GRAPEVINE_15, GRAPEVINE_16, GRAPEVINE_17, GRAPEVINE_18, GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
+import { GRAPEVINE_13, GRAPEVINE_14, GRAPEVINE_15, GRAPEVINE_16, GRAPEVINE_17, GRAPEVINE_18, GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
 import { viewerAssets, type RequesterName, type ViewerAssets } from '../exe/viewer.js';
 import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../render/requester.js';
 import { GLYPHS_GV14, GLYPHS_GV15, GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderPage, type GlyphLayout, type PageBitmap } from '../render/page.js';
 import { composeScreen, PAD_GV14, PAD_GV15, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
+import { OldViewer, type OldIssueConfig } from './oldviewer.js';
+import { OLD_GLYPHS_GV13 } from '../render/oldpage.js';
+import { OLD_PAD_GV13 } from '../render/oldscreen.js';
 
-const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad: PadLayout; glyphs?: GlyphLayout }> = {
+/** `old`: issues 8–13 run on the older viewer (src/app/oldviewer.ts, SPEC 12.7); `pad`/`glyphs` are for the GART viewer. */
+const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig }> = {
+  '13': { profile: GRAPEVINE_13, files: ['adf/grapevine13-1.adf', 'adf/grapevine13-2.adf', 'adf/grapevine13-3.adf'], old: { glyphs: OLD_GLYPHS_GV13, pad: OLD_PAD_GV13, secret: 'ho ho ho' } },
   '14': { profile: GRAPEVINE_14, files: ['adf/grapevine14-1.adf', 'adf/grapevine14-2.adf', 'adf/grapevine14-3.adf'], pad: PAD_GV14, glyphs: GLYPHS_GV14 },
   '15': { profile: GRAPEVINE_15, files: ['adf/grapevine15-1.adf', 'adf/grapevine15-2.adf', 'adf/grapevine15-3.adf'], pad: PAD_GV15, glyphs: GLYPHS_GV15 },
   '16': { profile: GRAPEVINE_16, files: ['adf/grapevine16-1.adf', 'adf/grapevine16-2.adf', 'adf/grapevine16-3.adf'], pad: PAD_GV19, glyphs: GLYPHS_GV16 },
@@ -37,6 +42,8 @@ const statusEl = document.querySelector<HTMLElement>('#status')!;
 
 interface Loaded {
   key: string;
+  /** The older viewer, for issues 8–13; the GART fields below are then unused. */
+  old: OldViewer | null;
   issue: Issue;
   assets: ViewerAssets;
   index: GartArticle;
@@ -107,12 +114,18 @@ async function fetchIssue(key: string): Promise<Uint8Array[]> {
 }
 
 function open(key: string, disks: Uint8Array[]): void {
-  const profile = ISSUES[key]!.profile;
-  const issue = loadIssue(disks, profile);
-  const assets = viewerAssets(issue.executable.bytes);
-  const index = parseGart(assets.indexGart, `${issue.executable.name} embedded index`);
+  const cfg = ISSUES[key]!;
+  const issue = loadIssue(disks, cfg.profile);
   const articles = issue.sections.flatMap((s) => s.articles);
-  state.loaded = { key, issue, assets, index, articles };
+  if (cfg.old) {
+    const old = new OldViewer(issue, cfg.old, { redraw: () => draw(), quit });
+    // The GART viewer's assets and index aren't used for these issues.
+    state.loaded = { key, old, issue, assets: null as unknown as ViewerAssets, index: null as unknown as GartArticle, articles };
+  } else {
+    const assets = viewerAssets(issue.executable.bytes);
+    const index = parseGart(assets.indexGart, `${issue.executable.name} embedded index`);
+    state.loaded = { key, old: null, issue, assets, index, articles };
+  }
   state.mode = 'intro';
   state.introStep = 0;
   state.current = -1;
@@ -248,6 +261,11 @@ function draw(): void {
   const L = state.loaded;
   if (!L) return;
   if (state.mode === 'intro') return drawIntro();
+  if (L.old) {
+    canvas.style.cursor = L.old.hidePointer ? 'none' : 'default';
+    L.old.flashOn = state.flashOn;
+    return ctx.putImageData(new ImageData(L.old.render(), SCREEN_WIDTH, SCREEN_HEIGHT), 0, 0);
+  }
   if (state.req) return drawRequester();
   const art = currentArticle();
   if (!art) {
@@ -271,7 +289,7 @@ function draw(): void {
     colourOff: state.colourOff,
     panel: state.panel,
     panels: L.assets.panels,
-    panelPalette: L.assets.panelPalette, pad: padState(), padLayout: ISSUES[L.key]!.pad, glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21,
+    panelPalette: L.assets.panelPalette, pad: padState(), padLayout: ISSUES[L.key]!.pad!, glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21,
     statusLeft: statusLeft(),
     statusRight: `Page ${pad(state.page + 1, 2)} of ${pad(pages, 2)}`,
   });
@@ -291,7 +309,7 @@ function padState(): { left: boolean; right: boolean; top: boolean; bottom: bool
   const n = state.selecting ?? state.current;
   const previous = n >= 0;
   const next = n < L.articles.length - 1;
-  const topNext = ISSUES[L.key]!.pad.top_moves === 'next';
+  const topNext = ISSUES[L.key]!.pad!.top_moves === 'next';
   return { left: state.page > 0, right: state.page < last, top: topNext ? next : previous, bottom: topNext ? previous : next };
 }
 
@@ -313,7 +331,7 @@ function drawRequester(): void {
   const pages = art ? pageCount(art) : 1;
   const rgba = composeScreen({
     h1: L.assets.h1, h2: L.assets.h2, requester: reqView, palette: REQUESTER_PALETTE,
-    flashOn: true, colourOff: false, panel: state.panel, panels: L.assets.panels, panelPalette: L.assets.panelPalette, pad: padState(), padLayout: ISSUES[L.key]!.pad, glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21,
+    flashOn: true, colourOff: false, panel: state.panel, panels: L.assets.panels, panelPalette: L.assets.panelPalette, pad: padState(), padLayout: ISSUES[L.key]!.pad!, glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21,
     statusLeft: statusLeft(), statusRight: `Page ${pad(state.page + 1, 2)} of ${pad(pages, 2)}`,
   });
   ctx.putImageData(new ImageData(rgba, SCREEN_WIDTH, SCREEN_HEIGHT), 0, 0);
@@ -571,7 +589,10 @@ function otherPanel(): void { state.panel = state.panel ? 0 : 1; draw(); }
 function advanceIntro(): void {
   music.unlock(state.loaded!.issue);
   state.introStep++;
-  if (state.introStep >= state.loaded!.issue.screens.length) show(-1);
+  const old = state.loaded!.old;
+  if (state.introStep >= state.loaded!.issue.screens.length) {
+    if (old) { state.mode = 'viewer'; old.indexPage = 0; old.load(-1); } else show(-1);
+  }
   else draw();
 }
 
@@ -627,6 +648,7 @@ function reqClick(m: { x: number; y: number }): void {
 function onKey(e: KeyboardEvent): void {
   if (!state.loaded) return;
   if (state.mode === 'intro') { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advanceIntro(); } return; } // 0x1278: Return or left click
+  if (state.loaded.old) return state.loaded.old.key(e);
   if (state.req) return reqKey(e);
   if (promptKey(e)) return;
   const k = e.key;
@@ -667,6 +689,7 @@ const BUTTONS: [number, number][] = [[4, 46], [50, 91], [95, 136], [140, 180], [
 function click(m: { x: number; y: number }, right: boolean): void {
   if (!state.loaded) return;
   if (state.mode === 'intro') return advanceIntro();
+  if (state.loaded.old) return state.loaded.old.click(m, right);
   if (state.req) return reqClick(m);
   state.message = '';
   state.prompt = null;
@@ -685,7 +708,7 @@ function click(m: { x: number; y: number }, right: boolean): void {
   // Article pad.
   if (inBox(m, 284, 293, 276, 284)) return turn(-1, right);
   if (inBox(m, 305, 314, 276, 284)) return turn(1, right);
-  const topStep = ISSUES[state.loaded.key]!.pad.top_moves === 'next' ? 1 : -1;
+  const topStep = ISSUES[state.loaded.key]!.pad!.top_moves === 'next' ? 1 : -1;
   if (inBox(m, 295, 304, 267, 274)) return choose(topStep, right);
   if (inBox(m, 295, 304, 286, 293)) return choose(-topStep, right);
   if (inBox(m, 295, 303, 277, 284)) return loadSelected();
@@ -711,13 +734,18 @@ canvas.addEventListener('pointerdown', (e) => {
   click(toMouse(e), e.button === 2);
 });
 canvas.addEventListener('pointermove', (e) => {
+  const old = state.loaded?.old;
+  if (old && state.mode === 'viewer' && e.pointerType !== 'touch') return old.move(toMouse(e));
   if (state.mode !== 'viewer' || state.current >= 0 || e.pointerType === 'touch') return;
   const m = toMouse(e);
   const row = m.y >= 56 && m.y <= 260 ? Math.floor((m.y - 3 - 0x38) / 9) : -1;
   const next = row >= 0 && row < 22 ? row : -1;
   if (next !== state.hoverRow) { state.hoverRow = next; draw(); }
 });
-canvas.addEventListener('pointerleave', () => { if (state.hoverRow >= 0) { state.hoverRow = -1; draw(); } });
+canvas.addEventListener('pointerleave', () => {
+  if (state.loaded?.old) return state.loaded.old.leave();
+  if (state.hoverRow >= 0) { state.hoverRow = -1; draw(); }
+});
 canvas.addEventListener('pointerup', (e) => {
   if (e.pointerType !== 'touch') return;
   window.clearTimeout(pressTimer);

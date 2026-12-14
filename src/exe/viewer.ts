@@ -110,6 +110,25 @@ export function loadViewer(file: Uint8Array): { hunks: Uint8Array[]; relocs: Map
   return { hunks: unpacked.map((h) => h.data), relocs: unpacked.map((h) => h.relocs), crunched: true };
 }
 
+/** The assets of an older viewer (gv8–gv13, SPEC 12.7): no requester tiles or embedded GART index. */
+export interface OldViewerAssets {
+  h1: Uint8Array;
+  h2: Uint8Array;
+  panels: [number, number];
+  panelPalette: number[];
+}
+
+export function oldViewerAssets(file: Uint8Array): OldViewerAssets {
+  const { hunks, relocs } = loadViewer(file);
+  const h1 = hunks[1];
+  const h2 = hunks[2];
+  if (!h1 || !h2) throw new Error('viewer: missing data hunks');
+  const self = [...(relocs[1]?.get(1) ?? [])].sort((a, b) => a - b);
+  if (self.length !== 2) throw new Error(`viewer: expected 2 panel pointers, found ${self.length}`);
+  const dv1 = new DataView(h1.buffer, h1.byteOffset, h1.byteLength);
+  return { h1, h2, panels: [dv1.getUint32(self[0]), dv1.getUint32(self[1])], panelPalette: panelPaletteFromCopper(h1) };
+}
+
 /** Extracts the interface assets the recreation needs. */
 export function viewerAssets(file: Uint8Array): ViewerAssets {
   const { hunks, relocs } = loadViewer(file);

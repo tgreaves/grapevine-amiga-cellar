@@ -109,7 +109,7 @@ describe('GrapevineHeaders (SPEC 5)', () => {
     expect(() => parseArticlesFile(short, null)).toThrow(GrapevineFormatError);
     const notGart = findFile(d21a(), 'GrapevineArticles#1')!.slice();
     notGart[482] = 0;
-    expect(() => parseArticlesFile(notGart, null)).toThrow(/GART magic/);
+    expect(() => parseArticlesFile(notGart, null)).toThrow(/does not start with GART, TXT! or GFX! magic/);
   });
 
   test('issue index: sections and availability (SPEC R5, R17)', () => {

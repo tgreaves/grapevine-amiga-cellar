@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | SPEC.md, grapevine-amiga-cellar project |
-| **Version** | 0.7 (draft) |
+| **Version** | 0.8 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |
 | **Evidence base** | Both issues complete. Issue 20: `adf/grapevine20-1.adf`, SHA-256 `ca4fd3d1ad86bfee9866fb84075793114a94cc8397a800b8d74cc56f4b5fbe85`; `adf/grapevine20-2.adf`, SHA-256 `2d27f85df28e3f162248bd7642bea572c3e54acd26e8f01f50f658ce03f70032`. Issue 21, disk 1: `adf/grapevine21-1.adf`, SHA-256 `8be0177bca2259a7951c41df4b6e5894a7b97e3f81261ac7baf9c02c7a3d5c83`. Disk 2: `adf/grapevine21-2.adf`, SHA-256 `bcea6d390b5c0f7c16cd956ed7af7c581e3ef9e97cc493d83722a98ccbf72d11` |
@@ -19,6 +19,7 @@
 | 0.5 | 2026-12-14 | `GV21` disassembled (hunk 0, with relocations). Section 9 rewritten from the code, with new tag [C]: font codes are `C`–`N` (not `A`–`L`); `9` = double height and `A` = double width; title fonts located; bytes ≥ 0x80 use Latin-1/CP437 symbol sets; stray braces drop only the `{`; clip orientation bits; column-reset rule; occupancy map. Screen layout from the copper list (12.3). OQ-4, -5, -6, -11, -12, -13 closed; OQ-1 largely answered; OQ-18 added |
 | 0.6 | 2026-12-14 | From the code: the index is a pre-built `GART` article embedded in `GV21` (12.4); `{0` is the index link code; control panels, hit areas, status strip and its colours (12.3, 12.5); colour 7 flashes against colour 0 every 41 frames, not against `PALT` set B (7.4); `KLIP` mode byte `L` = lores (7.7). OQ-7, -15, -18 closed |
 | 0.7 | 2026-12-14 | `GV20` decrunched (11.4): same program as `GV21`; per-issue viewer offsets tabulated; issue 20 panels and index confirmed different. OQ-17 closed |
+| 0.8 | 2026-12-14 | Corrections found while building the TypeScript core: uncounted table slots (5.3, 5.5), other PowerPacker offset-width tables (4.1), `LOCL` prefix (7.6), set B exceptions (7.4), RLE overrun (8.3), font offset wording (11.2), missing `HUNK_END` (11.4), and minor wording |
 
 ## 1. Scope
 
@@ -62,7 +63,8 @@ Statements tagged [I] or [U] are tracked in section 14. A reader that depends on
 ## 3. Distribution and media
 
 - Each issue ships on 2 double-density 3.5" floppy disks, imaged as ADF files of 901,120 bytes (1,760 blocks of 512 bytes) [V]
-- In issue 21, disk 2 is OFS with an empty bootblock (DOS type followed by zeros), so it is not bootable [V]
+- In issue 21, disk 2 is OFS and not bootable: block 0 is the DOS type followed by zeros; block 1 holds a filler pattern (`DOS\x80`, `DOS\x81`, …) [V]
+- Stored titles use ASCII `-` where this document writes – (e.g. "Pazza - An Editor No More!") [V]
 - Volume names are `GV<nn>a` (disk 1) and `GV<nn>b` (disk 2), e.g. `GV21a` and `GV21b`. The viewer refers to them by volume name (`GV21a:`, `GV21b:`). The hard-disk installer assigns both names to one directory [V, from `GVInstall.script` and viewer strings]
 - Disk 1 is a standard OFS AmigaDOS disk (DOS type `DOS\0`) with a standard bootblock [V]. A reader MUST support OFS: 24-byte data-block header, data size at longword 3. A reader SHOULD also support FFS (DOS type `DOS\1`) in case other dumps use it
 - The data files' names begin and end with two bytes of 0xAD (soft hyphen), e.g. `\xAD\xADGrapevineArticles#1\xAD\xAD` [V]. A reader MUST match these names byte-exactly, or MUST strip leading and trailing 0xAD before comparing
@@ -115,7 +117,7 @@ Most data is compressed with PowerPacker [V]. A reader MUST implement the decomp
 | Offset | Type | Field |
 |---|---|---|
 | 0 | 4 bytes | Magic: `PP20` or `PPAK`. Both decode the same way [V] |
-| 4 | 4 × `u8` | Offset-width table `W[0..3]`, in bits. Observed `09 0A 0C 0D` in every stream [V] |
+| 4 | 4 × `u8` | Offset-width table `W[0..3]`, in bits. Observed `09 0A 0C 0D` in every stream except issue 20's `GrapevineStuff` blobs 1 and 4, which use `09 0A 0B 0B` [V]. A reader MUST take the table from the stream |
 | 8 | *n* bytes | Packed bitstream |
 | 8 + *n* | `u24` | Unpacked length *L* |
 | 11 + *n* | `u8` | Skip count *S*: bits to discard before decoding |
@@ -195,7 +197,7 @@ The section block is byte-identical to the first 2 + 48(*C* − 1) bytes of the 
 | 40 | `u32` | Offset of the article container in the articles file |
 | 44 | `u32` | Length of the article container |
 
-Entries are contiguous: each entry's offset equals the previous offset plus the previous length. The first offset equals 2 + 48(*C* − 1) [V].
+Entries are contiguous: each entry's offset equals the previous offset plus the previous length. The first offset equals 2 + 48(*C* − 1) [V], with one exception: issue 20's `GrapevineArticles#2` has *C* = 129 but its first article is at 6,242 = 2 + 48 × 130. The 96 bytes between are 2 uncounted entry slots, byte-identical to headers-copy entries 128 and 129, the articles recovered under section 6 [V]. A reader MUST accept such slack between the counted table and the first article.
 
 ### 5.4 Issue 21 values [V]
 
@@ -285,6 +287,7 @@ Issue 20 counts include the 2 recovered articles (section 6). The older variant 
 - The length field does not describe the data. It holds 0x390 (912) in every article of both issues [V]. A reader **MUST ignore it and consume exactly 32 bytes**
 - Set A (colours 0–7) is the normal palette
 - In 450 of the 454 articles, set B matches set A except possibly colour 7, which is either colour 7 or colour 0 of set A [V]. The exceptions:
+  - issue 21 section 2 entries 196 (*My Dream*) and 197 (*Gaia by Troll*), where B7 = 0x224, neither A7 nor A0
   - issue 20's *Advert Aditor Adverts*, where B differs slightly in colours 0 and 2, presumably a stale copy
   - the picture article (7.7), where B holds colours 0–7 of the picture palette
 - Colour 7 flashes by XOR-ing copper `COLOR07` with (colour 0 XOR colour 7) every 41 vertical blanks, about 0.82 s per state at 50 Hz (0x559A–0x55BE). It therefore alternates between colour 7 and colour 0 of the palette in use; **set B is not used by the viewer** [C]. Set B presumably reflects AdItor's palette editor, which shows the flash state [I]
@@ -308,7 +311,8 @@ The chunk is optional (7.1).
 **Framing [V]**
 
 - The length field covers the whole chunk
-- Data is *p* zero bytes followed by a PowerPacker stream (magic `PPAK`) that unpacks to 2,304 bytes. Observed *p*: 4, 8, 12 or 20. *p* does not follow from alignment
+- Data is a prefix of *p* bytes followed by a PowerPacker stream (magic `PPAK`) that unpacks to 2,304 bytes. *p* is a multiple of 4 from 0 to 408 bytes (36 distinct values in issue 20, 27 in issue 21; 17 chunks have none) and does not follow from alignment [V]
+- The prefix is usually zero, but not always: the advert compilations of both issues have non-zero prefixes (208 and 92 bytes); issue 21's looks like a stale copy of a page table [V]. A reader MUST NOT require the prefix to be zero
 - A reader MUST find the stream by searching the chunk data for `PPAK`
 
 **Unpacked layout [V for structure, I for meaning]**
@@ -440,7 +444,7 @@ while output length < 6 + Wb × H:      # bound recomputed once the header is ex
 ```
 
 - A literal 0x55 is encoded as `55 00 55`
-- About half the records have bytes left over after the image is complete. A reader MUST stop at the computed size and ignore the rest [V]. A reader MUST bound output to protect against malformed headers
+- No record has unread RLE input, but in 43 of issue 21's 77 clips and 25 of issue 20's 45 the final run extends past the image size [V]. A reader MUST stop at the computed size and ignore the overrun [V]. A reader MUST bound output to protect against malformed headers
 
 ### 8.4 Issue 21 test vectors [V]
 
@@ -565,7 +569,7 @@ blobs …                          # each a PowerPacker PP20 stream
 
 | # | Packed | Unpacked | Content |
 |---|---|---|---|
-| 0 | 79,408 | 130,976 | Protracker module "drifting land" by Aquafresh |
+| 0 | 79,408 | 130,976 | Protracker module "drifting landscape" by Aquafresh |
 | 1 | 16,000 | 81,952 | Screen: "LSD Presents", 640 × 256, 16 colours |
 | 2 | 28,256 | 81,952 | Screen: "Grapevine 21" title, 640 × 256, 16 colours |
 | 3 | 18,244 | 51,264 | Screen: PD notice, 320 × 256, 32 colours |
@@ -620,7 +624,7 @@ The glyphs form a table in hunk 2. Each glyph is 8 rows; each row is a `u16` wit
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Start glyph *S_f* | 32 | 127 | 222 | 317 | 412 | 507 | 602 | 697 | 793 | 889 | 985 | 1081 |
 
-The row byte for font *f*, character *c* (32 ≤ *c* < 32 + *S_{f+1}* − *S_f*), row *y* (0–7) is at:
+Each glyph row is a 16-bit word; glyph *g* starts at hunk 2 offset 280 + 16*g* (file offset 143,644 + 16*g*). The pattern (low) byte of row *y* of font *f*, character *c* (32 ≤ *c* < 32 + *S_{f+1}* − *S_f*), is at:
 
 ```
 file offset = 143,645 + 16 × (S_f + c − 32) + 2 y
@@ -647,7 +651,7 @@ file offset = 143,645 + 16 × (S_f + c − 32) + 2 y
 
 ### 11.4 Issue 20 executable [C]
 
-`GV20` is crunched. Its loader file declares 7 hunks: a 72-byte stub (identical to AdItor's), four **empty** CODE/DATA hunks whose header sizes reserve the real hunks' memory (0x1FC3, chip 0x65E1, 0x4CBF, 0x4AE0 longwords), the BSS hunk (0x9C86) and a final CODE hunk of 59,296 bytes holding the decruncher and the packed data.
+`GV20` is crunched. Its load file has no `HUNK_END` between its empty hunks; a reader MUST let a new CODE, DATA or BSS block close the previous hunk, as `LoadSeg` does [V]. It declares 7 hunks: a 72-byte stub (identical to AdItor's), four **empty** CODE/DATA hunks whose header sizes reserve the real hunks' memory (0x1FC3, chip 0x65E1, 0x4CBF, 0x4AE0 longwords), the BSS hunk (0x9C86) and a final CODE hunk of 59,296 bytes holding the decruncher and the packed data.
 
 **Decruncher** (final hunk, offsets within it):
 - Header at 0x1F0: `u32` unpacked size (295,566), `u32` packed size (58,792). Packed data follows at 0x1F8 and is unpacked **backwards and in place**, starting from the end of both regions

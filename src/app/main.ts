@@ -53,6 +53,7 @@ const state = {
   message: '',
   search: null as { term: string; article: number; all: boolean } | null,
   hoverRow: -1, // index line under the mouse (SPEC 12.4)
+  indexPage: 0, // index page saved when an index line is clicked (0x0956), restored on return (0x5BBE)
   req: null as Req | null, // open requester (SPEC 12.6)
   /** Fades (SPEC 7.4, 12.5): shown background and status ink, stepped towards their targets. */
   fadeBg: -1,
@@ -110,6 +111,7 @@ function open(key: string, disks: Uint8Array[]): void {
   state.introStep = 0;
   state.current = -1;
   state.page = 0;
+  state.indexPage = 0;
   state.panel = 0;
   state.colourOff = false;
   state.selecting = null;
@@ -315,6 +317,9 @@ function drawIntro(): void {
 }
 
 // ---------------------------------------------------------------- actions
+
+/** Shows the index at the page saved when an index line was last clicked. */
+function showIndex(): void { show(-1, state.indexPage); }
 
 function show(n: number, page = 0): void {
   const before = state.mode === 'viewer' ? currentArticle() : null;
@@ -547,7 +552,7 @@ function promptKey(e: KeyboardEvent): boolean {
   if (e.key === 'Enter') {
     state.prompt = null;
     const n = Number(p.text) - 1;
-    if (n === -1) show(-1);
+    if (n === -1) showIndex();
     else if (state.loaded!.articles[n]?.available) show(n);
     else messageReq('No such article');
     return true;
@@ -601,7 +606,7 @@ function onKey(e: KeyboardEvent): void {
     case 'ArrowUp': handled(); return choose(-1, e.shiftKey);
     case 'ArrowDown': handled(); return choose(1, e.shiftKey);
     case 'Enter': handled(); return loadSelected();
-    case 'Delete': case 'F1': case 'i': case 'I': handled(); return show(-1);
+    case 'Delete': case 'F1': case 'i': case 'I': handled(); return showIndex();
     case 'Help': case 'F2': case 'h': case 'H': handled(); return show(0);
     case 'F4': case 'o': case 'O': handled(); return outputReq();
     case 'F5': case 'm': case 'M': handled(); return musicReq();
@@ -638,7 +643,7 @@ function click(m: { x: number; y: number }, right: boolean): void {
     if (state.current < 0 && m.x > 20 && m.x < 294) {
       const row = Math.floor((m.y - 3 - 0x38) / 9);
       const link = pageCache?.bitmap.links[row] ?? 0;
-      if (link > 0) return show(link - 1);
+      if (link > 0) { state.indexPage = state.page; return show(link - 1); }
       return;
     }
     if (m.x <= 20) return turn(-1, right);
@@ -655,7 +660,7 @@ function click(m: { x: number; y: number }, right: boolean): void {
   const b = BUTTONS.findIndex(([x0, x1]) => inBox(m, x0, x1, 267, 293));
   if (b < 0) return;
   const actions = state.panel === 0
-    ? [() => show(0), gotoReq, () => turn(-1, right), () => turn(1, right), () => show(-1), otherPanel]
+    ? [() => show(0), gotoReq, () => turn(-1, right), () => turn(1, right), showIndex, otherPanel]
     : [searchReq, outputReq, musicReq, toggleColour, quitReq, otherPanel];
   actions[b]!();
 }

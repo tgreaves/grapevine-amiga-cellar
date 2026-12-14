@@ -732,6 +732,7 @@ The viewer drives the display with its own copper lists (`GV21` hunk 1). Display
 
 - In index mode the viewer copies a **pre-built `GART` article embedded in `GV21`** (hunk 2 + 0x1052E, 0x208A bytes) and displays it like any article (0x5B70–0x5BB6). Its `TEXT` is 705 lines, with its own palette and clip (`gv.gpk`)
 - Entries are full-width lines of the form `{0 NNN: Title … Author }NNN`. NNN is the displayed number, 0-based across all sections (`000: Index`, `001: Help`, … section 2 starts at 011). Clicking line *r* of the left column opens article (link − 1); a link of 0 is inert (0x0936–0x098A)
+- Clicking an index line saves the index page (hunk 3 + 0x1E54, at 0x0956); returning to the index restores it (0x5BBE), so the Index button goes back to the page the reader left from
 - The index is therefore issue-specific content inside the executable. For issue 20 it must be recovered from the decrunched `GV20` (OQ-17)
 
 ### 12.5 Control panels and hit areas [C]

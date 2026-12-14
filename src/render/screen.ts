@@ -3,7 +3,7 @@
  * list does (SPEC 12.3, 12.5). Output covers PAL lines 40–300, 640 hires
  * pixels wide; lores bands are pixel-doubled horizontally.
  */
-import { BYTES_PER_ROW, PAGE_HEIGHT, PAGE_WIDTH, PLANE_SIZE, type PageBitmap } from './page.ts';
+import { BYTES_PER_ROW, PAGE_HEIGHT, PAGE_WIDTH, PLANE_SIZE, type PageBitmap } from './page.js';
 
 export const SCREEN_FIRST_LINE = 40;
 export const SCREEN_LAST_LINE = 300;

@@ -1,0 +1,133 @@
+/**
+ * Issue profiles (SPEC 3.3, 10.2, 10.4, 11.2, 11.4).
+ *
+ * Every layout fact the data doesn't encode lives here, so that a new issue
+ * needs a new profile rather than code changes (SPEC R19).
+ */
+import type { FontTableLayout } from './fonts.js';
+
+/** A file on one of the issue's disks. `disk` is 0-based (0 = disk 1). */
+export interface FileRef {
+  disk: number;
+  /** Path without the 0xAD decoration; matched case-insensitively after stripping it (SPEC 3). */
+  name: string;
+}
+
+export type ScreenRole = 'presents' | 'title' | 'notice';
+
+export type StuffBlobRole =
+  | { index: number; kind: 'module' }
+  | { index: number; kind: 'screen'; role: ScreenRole; width: number; height: number; depth: number; description: string };
+
+export type FontSource =
+  /** Fonts are read from this issue's own executable. */
+  | { kind: 'executable'; file: FileRef; layout: FontTableLayout }
+  /**
+   * Fonts are taken from another issue's profile, because this issue's
+   * executable can't yet be read. Using them is a logged deviation.
+   */
+  | { kind: 'borrowed'; fromProfile: string; reason: string };
+
+export interface IssueProfile {
+  id: string;
+  issue: number;
+  /** Release date, ISO 8601. */
+  released: string;
+  /** Volume name of each disk, in disk order. */
+  volumes: string[];
+  executable: FileRef & { crunched: boolean };
+  headers: FileRef;
+  clipStore: FileRef;
+  stuff: FileRef;
+  /** Articles file per section; section s (1-based) uses headers section s − 1. */
+  sections: { section: number; file: FileRef }[];
+  /** Files known to be leftovers that readers must ignore (SPEC 3.3). */
+  ignoredFiles: FileRef[];
+  /** Roles of the GrapevineStuff blobs, by index. */
+  stuffBlobs: StuffBlobRole[];
+  /** Order in which the intro screens are shown (SPEC R14). */
+  screenOrder: ScreenRole[];
+  fonts: FontSource;
+}
+
+/**
+ * GV21's glyph table (SPEC 11.2), in hunk 2 (data at file offset 143,364).
+ * SPEC's 143,645 + 16g + 2y addresses the pattern (low) byte itself, so the
+ * row words of glyph g start at file offset 143,644 + 16g = hunk offset 280 + 16g.
+ */
+export const GV21_FONT_LAYOUT: FontTableLayout = {
+  hunk: 2,
+  glyph0Offset: 143_644 - 143_364,
+  glyphStride: 16,
+  rowStride: 2,
+  rowByte: 'low',
+  starts: [32, 127, 222, 317, 412, 507, 602, 697, 793, 889, 985, 1081],
+  end: 1177,
+};
+
+export const GRAPEVINE_21: IssueProfile = {
+  id: 'grapevine-21',
+  issue: 21,
+  released: '1995-04-22',
+  volumes: ['GV21a', 'GV21b'],
+  executable: { disk: 0, name: 'GV21', crunched: false },
+  headers: { disk: 0, name: 'GrapevineHeaders' },
+  clipStore: { disk: 0, name: 'ClipStore' },
+  stuff: { disk: 0, name: 'GrapevineStuff' },
+  sections: [
+    { section: 1, file: { disk: 0, name: 'GrapevineArticles#1' } },
+    { section: 2, file: { disk: 1, name: 'GrapevineArticles#2' } },
+  ],
+  ignoredFiles: [],
+  stuffBlobs: [
+    { index: 0, kind: 'module' },
+    { index: 1, kind: 'screen', role: 'presents', width: 640, height: 256, depth: 4, description: '"LSD Presents"' },
+    { index: 2, kind: 'screen', role: 'title', width: 640, height: 256, depth: 4, description: '"Grapevine 21" title' },
+    { index: 3, kind: 'screen', role: 'notice', width: 320, height: 256, depth: 5, description: 'PD notice' },
+    { index: 4, kind: 'module' },
+    { index: 5, kind: 'module' },
+  ],
+  screenOrder: ['presents', 'title', 'notice'],
+  fonts: { kind: 'executable', file: { disk: 0, name: 'GV21' }, layout: GV21_FONT_LAYOUT },
+};
+
+export const GRAPEVINE_20: IssueProfile = {
+  id: 'grapevine-20',
+  issue: 20,
+  released: '1994-10-10',
+  volumes: ['GV20a', 'GV20b'],
+  executable: { disk: 0, name: 'GV20', crunched: true },
+  headers: { disk: 0, name: 'GrapevineHeaders' },
+  clipStore: { disk: 0, name: 'ClipStore' },
+  stuff: { disk: 0, name: 'GrapevineStuff' },
+  sections: [
+    { section: 1, file: { disk: 0, name: 'GrapevineArticles#1' } },
+    { section: 2, file: { disk: 1, name: 'GrapevineArticles#2' } },
+  ],
+  ignoredFiles: [{ disk: 0, name: 'IndexData' }],
+  stuffBlobs: [
+    { index: 0, kind: 'module' },
+    { index: 1, kind: 'screen', role: 'presents', width: 320, height: 256, depth: 5, description: '"LSD Presents"' },
+    { index: 2, kind: 'screen', role: 'title', width: 320, height: 256, depth: 5, description: '"Grapevine Issue 20" title' },
+    { index: 3, kind: 'screen', role: 'notice', width: 320, height: 256, depth: 5, description: 'PD notice' },
+    { index: 4, kind: 'module' },
+    { index: 5, kind: 'module' },
+  ],
+  screenOrder: ['presents', 'title', 'notice'],
+  fonts: {
+    kind: 'borrowed',
+    fromProfile: 'grapevine-21',
+    reason: 'GV20 is a crunched executable whose font table is not yet located (SPEC 11.4, OQ-17); issue 21 fonts are used as a deviation',
+  },
+};
+
+export const PROFILES: Readonly<Record<string, IssueProfile>> = {
+  [GRAPEVINE_20.id]: GRAPEVINE_20,
+  [GRAPEVINE_21.id]: GRAPEVINE_21,
+};
+
+export function getProfile(id: string): IssueProfile {
+  const p = PROFILES[id];
+  if (!p) throw new Error(`no issue profile "${id}" (known: ${Object.keys(PROFILES).join(', ')})`);
+  return p;
+}

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": false,
+    "types": []
+  },
+  "include": [
+    "src/render/**/*.ts",
+    "src/exe/**/*.ts",
+    "src/app/**/*.ts"
+  ]
+}

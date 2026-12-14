@@ -43,6 +43,9 @@ export const GLYPHS_GV21: GlyphLayout = {
   bitReverse: 0x102a2,
 };
 
+/** GV15: the 4 × 4 title font's first strip starts a row later (0x6A28); everything else as GV21. */
+export const GLYPHS_GV15: GlyphLayout = { ...GLYPHS_GV21, title4Low: 0x6a28 };
+
 /** Gv16: the 4 × 4 title font's first strip is a row shorter, so later tables sit 0xC0 earlier. */
 export const GLYPHS_GV16: GlyphLayout = {
   ...GLYPHS_GV21,

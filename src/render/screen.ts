@@ -168,6 +168,15 @@ export const PAD_GV21: PadLayout = {
   top_moves: 'previous',
 };
 
+/** GV15 (0x3B7C): as Gv19, but the top arrow is a row lower too. */
+export const PAD_GV15: PadLayout = {
+  left: { at: 0x253, lit: 0x48, dim: 0xfc },
+  right: { at: 0x256, lit: 0xa2, dim: 0x156 },
+  top: { at: 0xed, lit: 0x1b0, dim: 0x264 },
+  bottom: { at: 0x3e5, lit: 0x20a, dim: 0x2be },
+  top_moves: 'next',
+};
+
 /** Gv19 (0x3AA4): side arrows a row lower; the top square moves to the next article. */
 export const PAD_GV19: PadLayout = {
   left: { at: 0x253, lit: 0x48, dim: 0xfc },

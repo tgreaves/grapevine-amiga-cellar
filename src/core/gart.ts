@@ -18,12 +18,14 @@ export const LOCL_UNPACKED_SIZE = 2304;
 export const LOCL_PAGES = 64;
 export const PINF_UNPACKED_SIZE = 300;
 
-export type GartVariant = 'current' | 'older' | 'picture';
+export type GartVariant = 'current' | 'older' | 'picture' | 'olderPicture';
 
 const VARIANTS: Record<GartVariant, string> = {
   current: 'TEXT,CLIP,PALT,MISC,LOCL',
   older: 'TEXT,CLIP,PALT,MISC',
   picture: 'TEXT,CLIP,PALT,MISC,PINF,PICS,LOCL',
+  // Issue 15: picture articles without LOCL.
+  olderPicture: 'TEXT,CLIP,PALT,MISC,PINF,PICS',
 };
 
 export interface GartChunk {
@@ -225,18 +227,18 @@ export function parseGart(container: Uint8Array, where = 'GART'): GartArticle {
   const palette = { a: colours.slice(0, 8), b: colours.slice(8, 16) };
   const miscChunk = must('MISC');
   const mlen = miscChunk.data.length;
-  // SPEC 7.5: 6 bytes in the current variant, 4 in the older one. Accept either.
-  if (mlen !== 4 && mlen !== 6) throw new GrapevineFormatError(where, `MISC is ${mlen} bytes, expected 4 or 6`, miscChunk.offset);
+  // SPEC 7.5: 6 bytes in the current variant, 4 in the older one, 2 (m0 only) in some issue 15 articles.
+  if (mlen !== 2 && mlen !== 4 && mlen !== 6) throw new GrapevineFormatError(where, `MISC is ${mlen} bytes, expected 2, 4 or 6`, miscChunk.offset);
   const misc: ArticleMisc = {
     raw: miscChunk.data,
     m0: u16(miscChunk.data, 0),
-    m1: u16(miscChunk.data, 2),
+    m1: mlen >= 4 ? u16(miscChunk.data, 2) : 0,
     m2: mlen === 6 ? u16(miscChunk.data, 4) : null,
   };
   const loclC = get('LOCL');
   const locl = loclC ? parseLocl(loclC.data, `${where} LOCL`) : null;
   let pictures: PictureEntry[] | null = null;
-  if (framing.variant === 'picture') {
+  if (framing.variant === 'picture' || framing.variant === 'olderPicture') {
     pictures = parsePictures(must('PINF'), must('PICS'), where);
   }
   return {

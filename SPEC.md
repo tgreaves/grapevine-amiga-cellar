@@ -145,6 +145,15 @@ Added 2026-12-14 (Internet Archive `grapevine-16`, files `LSD-GV16A`–`C`, MD5s
 - `GrapevineStuff` blob 2 (the title screen) is **stored uncompressed** (no PowerPacker magic; packed length = unpacked length). A reader MUST accept uncompressed blobs
 - Viewer `Gv16`: Huffman-crunched; same family as 17–19 (pad layout, hit areas). **Hunk 2 glyph tables differ** from 0x8468 on: the 4 × 4 title font's first strip is 35 rows instead of 36, so everything after it sits 0xC0 earlier (second strip 0x83A8, 8 × 7 letters 0xA028, digits 0xDB38, symbol sets 0xEFCE and 0xF8CE, bit-reversal table 0x101E2). The `{O` code is unchanged, so in issue 16 the 4 × 4 font's upper strip is indexed correctly; the one-row offset seen in issue 21 (9.3) arose when the strip grew. A reader MUST take glyph offsets from per-issue data (`GlyphLayout` in `src/render/page.ts`)
 
+### 3.8 Issue 15 [V, C]
+
+Added 2026-12-14 (Internet Archive `grapevine-15`, MD5s verified). Release date 09-05-93 (PD notice; the Archive gives 1993-05-08).
+
+- 3 disks (`GV15a`–`GV15c`), 3 sections (83, 194, 98 articles). Mostly the older chunk variant (346 of 375), 23 with `LOCL`, and 6 picture articles **without** `LOCL` (sequence `TEXT, CLIP, PALT, MISC, PINF, PICS`), which a reader MUST accept
+- Some `MISC` chunks are **2 bytes** (*m0* only). A reader MUST accept 2-, 4- and 6-byte `MISC`, treating missing fields as 0
+- 51 clips. Three 320 × 256 × 5 screens. Modules "just add lsd", "midnight magic 2", "lazertrack heaven 3". Silver panels with red lettering
+- Viewer `GV15`: Huffman-crunched; control-code dispatcher identical to `GV21`'s (so the `{8`, `{#` and `{>` in its text are drawn as characters). Glyph tables as `GV21` except the 4 × 4 title font's first strip, which starts a row later (0x6A28). All four pad arrows are drawn a row lower than `GV21`'s (0x253, 0x256, 0xED, 0x3E5); the top square moves to the next article
+
 ## 4. PowerPacker compression
 
 Most data is compressed with PowerPacker [V]. A reader MUST implement the decompressor below.

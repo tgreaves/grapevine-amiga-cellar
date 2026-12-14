@@ -7,7 +7,8 @@
   <style>
     html, body { margin: 0; background: #111; color: #aaa; font: 13px/1.4 system-ui, sans-serif; }
     main { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
-    #screen { image-rendering: pixelated; image-rendering: crisp-edges; cursor: default; touch-action: none; max-width: 100%; height: auto; }
+    #screen { image-rendering: pixelated; image-rendering: crisp-edges; cursor: default; touch-action: none; }
+    nav select { background: #222; color: #ccc; border: 1px solid #444; padding: 3px 6px; }
     nav { display: flex; gap: 8px; align-items: center; }
     nav button { background: #222; color: #ccc; border: 1px solid #444; padding: 4px 10px; cursor: pointer; }
     nav button[aria-pressed="true"] { background: #2d4a2d; color: #fff; border-color: #5a5; }
@@ -23,6 +24,15 @@
       <button data-issue="20">20</button>
       <button data-issue="21">21</button>
       <span id="drop">or drop Grapevine ADFs here</span>
+      <label>Size:
+        <select id="size" aria-label="Screen size">
+          <option value="fit">Fit window</option>
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="3">3×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
     </nav>
     <canvas id="screen" width="640" height="261" tabindex="0" aria-label="Grapevine screen"></canvas>
     <div id="status" role="status"></div>

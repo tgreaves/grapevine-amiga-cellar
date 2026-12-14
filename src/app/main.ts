@@ -83,7 +83,8 @@ function open(key: string, disks: Uint8Array[]): void {
   state.prompt = null;
   state.search = null;
   pageCache = null;
-  for (const b of document.querySelectorAll<HTMLButtonElement>('nav button')) b.setAttribute('aria-pressed', String(b.dataset['issue'] === key));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('nav button[data-issue]')) b.setAttribute('aria-pressed', String(b.dataset['issue'] === key));
+  music.switchIssue(issue);
   setStatus(issue.notes.length ? `Loaded issue ${key}. ${issue.notes.length} note(s) in the console.` : `Loaded issue ${key}.`);
   for (const n of issue.notes) console.info(n);
   draw();
@@ -467,8 +468,29 @@ window.setInterval(() => {
   if (state.mode === 'viewer') draw();
 }, FLASH_MS);
 
+// Display size (SPEC R6). PAL hires/lores pixels are about twice as tall as
+// hires pixels are wide, so every line is shown at double height; the zoom
+// is a whole-number multiple of that so pixels stay crisp.
+const sizeSelect = document.querySelector<HTMLSelectElement>('#size')!;
+const PIXEL_ASPECT = 2;
+function applySize(): void {
+  const choice = sizeSelect.value;
+  let scale = Number(choice);
+  if (choice === 'fit') {
+    const room = (canvas.parentElement?.clientWidth ?? window.innerWidth) - 8;
+    const free = window.innerHeight - canvas.getBoundingClientRect().top - 16;
+    scale = Math.max(1, Math.min(Math.floor(room / SCREEN_WIDTH), Math.floor(free / (SCREEN_HEIGHT * PIXEL_ASPECT))));
+  }
+  canvas.style.width = `${SCREEN_WIDTH * scale}px`;
+  canvas.style.height = `${SCREEN_HEIGHT * PIXEL_ASPECT * scale}px`;
+}
+sizeSelect.value = localStorage.getItem('gv-size') ?? 'fit';
+sizeSelect.addEventListener('change', () => { localStorage.setItem('gv-size', sizeSelect.value); applySize(); });
+window.addEventListener('resize', applySize);
+applySize();
+
 // Issue selector and ADF drop.
-for (const b of document.querySelectorAll<HTMLButtonElement>('nav button')) b.addEventListener('click', () => void openIssue(b.dataset['issue']!));
+for (const b of document.querySelectorAll<HTMLButtonElement>('nav button[data-issue]')) b.addEventListener('click', () => void openIssue(b.dataset['issue']!));
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', async (e) => {
   e.preventDefault();

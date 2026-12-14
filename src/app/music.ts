@@ -186,10 +186,19 @@ class Music {
   private player: ModPlayer | null = null;
   private started = false;
 
+  /** Whether the user has interacted yet, so audio may start (browser autoplay rules). */
+  get unlocked(): boolean { return this.started; }
+
   /** First user gesture: start tune 1, as the original plays music from the start. */
   unlock(issue: Issue): void {
     if (this.started) return;
     this.started = true;
+    this.play(issue, 0);
+  }
+
+  /** A different issue was opened: its own first tune replaces the old one (SPEC R23). */
+  switchIssue(issue: Issue): void {
+    if (!this.started) return;
     this.play(issue, 0);
   }
 
@@ -198,10 +207,14 @@ class Music {
     if (!mod) return;
     this.ensure();
     this.player = new ModPlayer(mod.load().bytes, this.ctx!.sampleRate);
+    this.playing = n;
     void this.ctx!.resume();
   }
 
-  stop(): void { this.player = null; }
+  /** Index of the module playing, or -1. */
+  playing = -1;
+
+  stop(): void { this.player = null; this.playing = -1; }
 
   private ensure(): void {
     if (this.ctx) return;

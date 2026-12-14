@@ -117,7 +117,7 @@ export const GRAPEVINE_20: IssueProfile = {
   fonts: {
     kind: 'borrowed',
     fromProfile: 'grapevine-21',
-    reason: 'GV20 is a crunched executable whose font table is not yet located (SPEC 11.4, OQ-17); issue 21 fonts are used as a deviation',
+    reason: 'GV20 is crunched and the core library does not unpack executables; the viewer app reads GV20'\''s own fonts via src/exe/viewer.ts (SPEC 11.4). Core consumers that use Issue.fonts get issue 21'\''s identical glyph data',
   },
 };
 

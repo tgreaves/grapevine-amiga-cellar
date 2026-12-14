@@ -17,9 +17,6 @@ const PANEL_FIRST = 263;
 const PANEL_ROWS = 38;
 const PANEL_BYTES = 40;
 const PANEL_PLANE = 0x5f0;
-const PANEL_OFFSETS = [0x15c18, 0x179c8]; // hunk 1
-const PANEL_COPPER_COLOURS = 0x184; // hunk 1: copper MOVEs for the panel palette
-const SPRITE_COLOURS = [0x00f, 0x000, 0x77f, 0xaaf]; // colours 16–19
 const STATUS_FONT = 0xef8; // font 2 ('E'), hunk 2
 const STATUS_PAGE_X = 0x42;
 
@@ -41,6 +38,9 @@ export interface ScreenInput {
   flashOn: boolean; // colour 7 shown (true) or swapped for colour 0 (false)
   colourOff: boolean; // F6: page drawn with 1 bitplane (SPEC 12.2)
   panel: 0 | 1;
+  /** Panel offsets in hunk 1 and the panel-band palette (from viewerAssets). */
+  panels: [number, number];
+  panelPalette: number[];
   statusLeft: string; // "NNN - Title"
   statusRight: string; // "Page NN of NN"
 }
@@ -58,19 +58,7 @@ export function stepColour(from: number, to: number): number {
   return out;
 }
 
-export function panelPalette(h1: Uint8Array, background: number): number[] {
-  const pal = new Array<number>(32).fill(0);
-  for (let p = PANEL_COPPER_COLOURS; p < 0x1fc; p += 4) {
-    const reg = (h1[p] << 8) | h1[p + 1];
-    const val = (h1[p + 2] << 8) | h1[p + 3];
-    if (reg >= 0x180 && reg < 0x1c0) pal[(reg - 0x180) >> 1] = val;
-  }
-  pal.splice(16, 4, ...SPRITE_COLOURS);
-  pal[0] = background; // COLOR00 isn't reloaded for the panel band
-  return pal;
-}
-
-export function composeScreen(input: ScreenInput): Uint8ClampedArray {
+export function composeScreen(input: ScreenInput): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(SCREEN_WIDTH * SCREEN_HEIGHT * 4);
   const bg = input.palette[0] ?? 0;
   const pagePalette = input.palette.slice(0, 8);
@@ -120,8 +108,9 @@ export function composeScreen(input: ScreenInput): Uint8ClampedArray {
   fillLine(262, bg);
 
   // Lines 263–300: control panel (lores, pixel-doubled).
-  const ppal = panelPalette(input.h1, bg);
-  const base = PANEL_OFFSETS[input.panel];
+  const ppal = input.panelPalette.slice();
+  ppal[0] = bg; // COLOR00 isn't reloaded for the panel band
+  const base = input.panels[input.panel];
   for (let r = 0; r < PANEL_ROWS; r++) {
     for (let x = 0; x < 320; x++) {
       let idx = 0;

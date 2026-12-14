@@ -63,6 +63,12 @@ export interface PageBitmap {
   planes: [Uint8Array, Uint8Array, Uint8Array];
   /** Text offset where the page ended (start of the next page). */
   end: number;
+  /**
+   * Index links per text line (0–21): the number stored by `{0` codes, 0 for
+   * none. Both columns write into the same table, so the right column
+   * overwrites the left (SPEC 9.3, 12.4).
+   */
+  links: number[];
 }
 
 interface ClipRecord {
@@ -93,6 +99,7 @@ export function renderPage(input: PageRenderInput): PageBitmap {
   ];
   const occupied = new Uint8Array(LINES_PER_COLUMN * 80);
   const clips: ClipRecord[] = [];
+  const links = new Array<number>(LINES_PER_COLUMN).fill(0);
   const { h2, text } = input;
   const h2b = (off: number): number => (off >= 0 && off < h2.length ? h2[off] : 0);
   const tx = (pos: number): number => (pos >= 0 && pos < text.length ? text[pos] : 0x0a);
@@ -102,7 +109,7 @@ export function renderPage(input: PageRenderInput): PageBitmap {
     pos = renderColumn(column, pos);
   }
   if (!input.colourOff) drawClips();
-  return { planes, end: pos };
+  return { planes, end: pos, links };
 
   function renderColumn(column: number, startPos: number): number {
     // State reset at the start of each column (0x20E4–0x2100).
@@ -139,7 +146,7 @@ export function renderPage(input: PageRenderInput): PageBitmap {
           else if (s === 0x62) { alt = ALT_CP437; continue; }
           else if (s >= 0x44 && s <= 0x4e) { font = FONT_BASES[s - 0x43]; continue; }
           else if (s === 0x6a) continue;
-          else if (s === 0x30) continue; // `{0`: purpose unknown, unused (OQ-18)
+          else if (s === 0x30) { parseLink(p, line); continue; }
           else if (s >= 0x80) {
             if (tx(p - 3) === 0x6a) clips.push({ at: rowBase + cell, selector: s, line, colour });
             continue;
@@ -234,6 +241,19 @@ export function renderPage(input: PageRenderInput): PageBitmap {
     return true;
   }
 
+  /** 0x38D6: `{0` index link: the 3 digits after the next run of `}`. */
+  function parseLink(p: number, line: number): void {
+    let i = p;
+    let n = 0;
+    for (;;) {
+      if (++n === 0xa0) return;
+      if (tx(i++) === 0x7d) break;
+    }
+    while (tx(i++) === 0x7d) { /* skip repeats */ }
+    const d = (k: number) => tx(k) - 0x30;
+    links[line] = d(i - 1) * 100 + d(i) * 10 + d(i + 1);
+  }
+
   /** 0x1D3C: true if a printable, non-space character follows on this line. */
   function lookAhead(p: number): boolean {
     for (let i = p; ; i++) {
@@ -275,7 +295,7 @@ export function renderPage(input: PageRenderInput): PageBitmap {
 }
 
 /** Converts the 3-plane page to RGBA using an 8-colour 0x0RGB palette. */
-export function pageToRgba(bm: PageBitmap, palette: number[]): Uint8ClampedArray {
+export function pageToRgba(bm: PageBitmap, palette: number[]): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(PAGE_WIDTH * PAGE_HEIGHT * 4);
   for (let y = 0; y < PAGE_HEIGHT; y++) {
     for (let x = 0; x < PAGE_WIDTH; x++) {

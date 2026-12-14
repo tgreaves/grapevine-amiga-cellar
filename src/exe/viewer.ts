@@ -50,6 +50,10 @@ function parseLoadFile(file: Uint8Array): { sizes: number[]; hunks: RawHunk[] } 
   let cur: RawHunk | null = null;
   while (p < file.length) {
     const t = L() & 0x3fffffff;
+    if ((t === HUNK_CODE || t === HUNK_DATA || t === HUNK_BSS) && cur) {
+      hunks.push(cur); // no HUNK_END before the next hunk (GV20's empty hunks), as LoadSeg allows
+      cur = null;
+    }
     if (t === HUNK_CODE || t === HUNK_DATA) {
       const n = L() * 4;
       cur = { type: t, data: file.slice(p, p + n), relocs: new Map() };

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grapevine Cellar</title>
+  <style>
+    html, body { margin: 0; background: #111; color: #aaa; font: 13px/1.4 system-ui, sans-serif; }
+    main { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
+    #screen { image-rendering: pixelated; image-rendering: crisp-edges; cursor: default; touch-action: none; max-width: 100%; height: auto; }
+    nav { display: flex; gap: 8px; align-items: center; }
+    nav button { background: #222; color: #ccc; border: 1px solid #444; padding: 4px 10px; cursor: pointer; }
+    nav button[aria-pressed="true"] { background: #2d4a2d; color: #fff; border-color: #5a5; }
+    #keys { max-width: 1280px; text-align: center; color: #777; }
+    #status { color: #c88; min-height: 1.4em; }
+    #drop { border: 1px dashed #444; padding: 6px 12px; color: #777; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Issue">
+      <span>Issue:</span>
+      <button data-issue="20">20</button>
+      <button data-issue="21">21</button>
+      <span id="drop">or drop Grapevine ADFs here</span>
+    </nav>
+    <canvas id="screen" width="640" height="261" tabindex="0" aria-label="Grapevine screen"></canvas>
+    <div id="status" role="status"></div>
+    <p id="keys">
+      Keys as the original: ← → pages · ↑ ↓ choose article, Return loads · type a number + Return ·
+      Del index · Help help · F4 output · F5 music · F6 colour · F7/F8 first/last page · F9 go to page · F10 quit.
+      Browser-reserved keys also work as: I index, H help, O output, M music, C colour, G go to page, Q quit, Tab other panel.
+      Right-click arrows or page edges for first/last page; on touch, long-press acts as the right button.
+    </p>
+  </main>
+  <script type="module" src="/src/app/main.ts"></script>
+</body>
+</html>

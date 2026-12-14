@@ -17,18 +17,38 @@ export const LINES_PER_PAGE = 44;
 const LINE_STRIDE = 9 * BYTES_PER_ROW; // 0x2D0
 const FIRST_TEXT_ROW = 3; // page row of text line 0 (hunk 1 + 0xB80 - 0xA90 = 0xF0 = 3 rows)
 
-// Hunk-2 offsets used by the line renderer (SPEC 9.1, 9.3, 11.2).
-const FONT_BASES = [0x318, 0x908, 0xef8, 0x14e8, 0x1ad8, 0x20c8, 0x26b8, 0x2ca8, 0x32a8, 0x38a8, 0x3ea8, 0x44a8];
-const ALT_LATIN1 = 0xf08e;
-const ALT_CP437 = 0xf98e;
-const DOUBLE_HEIGHT = 0x4aa8;
-const DOUBLE_WIDTH = 0x5168;
-const DOUBLE_BOTH = 0x5d68;
-const TITLE4_LOW = 0x6968;
-const TITLE4_HIGH = 0x8468;
-const TITLE8_LETTERS = 0xa0e8;
-const TITLE8_DIGITS = 0xdbf8;
-const BIT_REVERSE = 0x102a2;
+/**
+ * Hunk-2 offsets of the glyph tables the line renderer uses (SPEC 9.1, 9.3,
+ * 11.2). They are the same in GV17–GV21 and differ in earlier builds.
+ */
+export interface GlyphLayout {
+  fonts: number[]; // 12 text fonts, selected by codes C–N
+  altLatin1: number;
+  altCp437: number;
+  doubleHeight: number;
+  doubleWidth: number;
+  doubleBoth: number;
+  title4Low: number;
+  title4High: number;
+  title8Letters: number;
+  title8Digits: number;
+  bitReverse: number;
+}
+
+export const GLYPHS_GV21: GlyphLayout = {
+  fonts: [0x318, 0x908, 0xef8, 0x14e8, 0x1ad8, 0x20c8, 0x26b8, 0x2ca8, 0x32a8, 0x38a8, 0x3ea8, 0x44a8],
+  altLatin1: 0xf08e, altCp437: 0xf98e,
+  doubleHeight: 0x4aa8, doubleWidth: 0x5168, doubleBoth: 0x5d68,
+  title4Low: 0x6968, title4High: 0x8468, title8Letters: 0xa0e8, title8Digits: 0xdbf8,
+  bitReverse: 0x102a2,
+};
+
+/** Gv16: the 4 × 4 title font's first strip is a row shorter, so later tables sit 0xC0 earlier. */
+export const GLYPHS_GV16: GlyphLayout = {
+  ...GLYPHS_GV21,
+  title4High: 0x83a8, title8Letters: 0xa028, title8Digits: 0xdb38,
+  altLatin1: 0xefce, altCp437: 0xf8ce, bitReverse: 0x101e2,
+};
 
 // Page-bitmap byte offsets of the bounds the original tests against
 // (hunk-1 addresses minus the bitmap base 0xA90).
@@ -45,8 +65,9 @@ export interface ClipImage {
 }
 
 export interface PageRenderInput {
-  /** GV21 hunk 2 data. */
+  /** The viewer's hunk 2 data, and where its glyph tables are. */
   h2: Uint8Array;
+  glyphs?: GlyphLayout;
   /** The article's unpacked TEXT. */
   text: Uint8Array;
   /** Byte offset in `text` where the page starts (see pageStarts). */
@@ -101,6 +122,7 @@ export function renderPage(input: PageRenderInput): PageBitmap {
   const clips: ClipRecord[] = [];
   const links = new Array<number>(LINES_PER_COLUMN).fill(0);
   const { h2, text } = input;
+  const G = input.glyphs ?? GLYPHS_GV21;
   const h2b = (off: number): number => (off >= 0 && off < h2.length ? h2[off] : 0);
   const tx = (pos: number): number => (pos >= 0 && pos < text.length ? text[pos] : 0x0a);
 
@@ -113,8 +135,8 @@ export function renderPage(input: PageRenderInput): PageBitmap {
 
   function renderColumn(column: number, startPos: number): number {
     // State reset at the start of each column (0x20E4–0x2100).
-    let font = FONT_BASES[0];
-    let alt = ALT_LATIN1;
+    let font = G.fonts[0]!;
+    let alt = G.altLatin1;
     let colour = 1;
     let p = startPos;
     for (let line = 0; line < LINES_PER_COLUMN; line++) {
@@ -141,10 +163,10 @@ export function renderPage(input: PageRenderInput): PageBitmap {
           if (toggled) {
             if (lookAhead(p)) continue;
             c = 0; // the original falls through with d0 = 0 (SPEC 9.3)
-          } else if (s === 0x43) { font = FONT_BASES[0]; continue; }
-          else if (s === 0x42) { alt = ALT_LATIN1; continue; }
-          else if (s === 0x62) { alt = ALT_CP437; continue; }
-          else if (s >= 0x44 && s <= 0x4e) { font = FONT_BASES[s - 0x43]; continue; }
+          } else if (s === 0x43) { font = G.fonts[0]!; continue; }
+          else if (s === 0x42) { alt = G.altLatin1; continue; }
+          else if (s === 0x62) { alt = G.altCp437; continue; }
+          else if (s >= 0x44 && s <= 0x4e) { font = G.fonts[s - 0x43]!; continue; }
           else if (s === 0x6a) continue;
           else if (s === 0x30) { parseLink(p, line); continue; }
           else if (s >= 0x80) {
@@ -181,7 +203,7 @@ export function renderPage(input: PageRenderInput): PageBitmap {
         if (a0 > LIMIT_DOUBLE) return;
         if (occupied[ob + cl] || occupied[ob + cl + 80] || ch === 0x20) return;
         occupied[ob + cl] = occupied[ob + cl + 80] = 0xff;
-        const src = DOUBLE_HEIGHT + (ch - 0x20);
+        const src = G.doubleHeight + (ch - 0x20);
         blit(at, 18, 1, (r) => h2b(src + r * 0x60));
       }
 
@@ -193,7 +215,7 @@ export function renderPage(input: PageRenderInput): PageBitmap {
           occupied[ob + cl + 80] = occupied[ob + cl + 81] = 0xff;
         }
         occupied[ob + cl] = occupied[ob + cl + 1] = 0xff;
-        const src = (dh ? DOUBLE_BOTH : DOUBLE_WIDTH) + ((ch - 0x20) << 1);
+        const src = (dh ? G.doubleBoth : G.doubleWidth) + ((ch - 0x20) << 1);
         blit(at, 16, 2, (r, b) => h2b(src + r * 0xc0 + b));
       }
 
@@ -202,7 +224,7 @@ export function renderPage(input: PageRenderInput): PageBitmap {
         for (let l = 0; l < 4; l++) for (let b = 0; b < 4; b++) if (occupied[ob + cl + l * 80 + b]) return;
         if (ch === 0x20) return;
         for (let l = 0; l < 4; l++) for (let b = 0; b < 4; b++) occupied[ob + cl + l * 80 + b] = 0xff;
-        const src = (ch < 0x50 ? TITLE4_LOW : TITLE4_HIGH) + ((ch - 0x20) << 2);
+        const src = (ch < 0x50 ? G.title4Low : G.title4High) + ((ch - 0x20) << 2);
         blit(at, 36, 4, (r, b) => h2b(src + r * 0xc0 + b));
       }
 
@@ -212,8 +234,8 @@ export function renderPage(input: PageRenderInput): PageBitmap {
         for (let l = 0; l < 7; l++) for (let b = 0; b < 8; b++) occupied[ob + cl + l * 80 + b] = 0xff;
         let src: number;
         let stride: number;
-        if (ch >= 0x30 && ch <= 0x39) { src = TITLE8_DIGITS + (ch - 0x30) * 8; stride = 0x50; }
-        else if (ch >= 0x41 && ch <= 0x5a) { src = TITLE8_LETTERS + (ch - 0x41) * 8; stride = 0xf0; }
+        if (ch >= 0x30 && ch <= 0x39) { src = G.title8Digits + (ch - 0x30) * 8; stride = 0x50; }
+        else if (ch >= 0x41 && ch <= 0x5a) { src = G.title8Letters + (ch - 0x41) * 8; stride = 0xf0; }
         else return; // reserved but not drawn (0x35F8)
         blit(at, 63, 8, (r, b) => h2b(src + r * stride + b));
       }
@@ -284,7 +306,7 @@ export function renderPage(input: PageRenderInput): PageBitmap {
           for (let b = 0; b < img.bytesPerRow; b++) {
             let v = img.bits[r * img.bytesPerRow + b];
             let x = b;
-            if (mirror) { v = h2b(BIT_REVERSE + v); x = img.bytesPerRow - 1 - b; }
+            if (mirror) { v = h2b(G.bitReverse + v); x = img.bytesPerRow - 1 - b; }
             const o = rec.at + destRow * BYTES_PER_ROW + x;
             if (o >= 0 && o < PLANE_SIZE) plane[o] |= v;
           }

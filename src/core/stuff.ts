@@ -29,14 +29,15 @@ export function parseStuff(file: Uint8Array, where = 'GrapevineStuff'): StuffBlo
     const w = `${where} blob ${i}`;
     if (offset < first) throw new GrapevineFormatError(w, `offset ${offset} lies inside the blob table`, 8 * i);
     const packed = slice(file, offset, length, w);
-    if (!powerPackerMagic(packed)) throw new GrapevineFormatError(w, 'not a PowerPacker stream', offset);
-    const hdr = readPowerPackerHeader(packed, w);
-    blobs.push({ index: i, offset, length, packed, unpackedLength: hdr.unpackedLength });
+    // Blobs are normally PowerPacked; issue 16 stores one screen uncompressed (SPEC 10.1).
+    const unpackedLength = powerPackerMagic(packed) ? readPowerPackerHeader(packed, w).unpackedLength : length;
+    blobs.push({ index: i, offset, length, packed, unpackedLength });
   }
   return blobs;
 }
 
 export function unpackStuffBlob(blob: StuffBlob, where = `GrapevineStuff blob ${blob.index}`): Uint8Array {
+  if (!powerPackerMagic(blob.packed)) return blob.packed.slice(); // stored uncompressed
   return decrunch(blob.packed, { where });
 }
 

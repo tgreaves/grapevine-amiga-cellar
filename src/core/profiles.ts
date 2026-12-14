@@ -122,6 +122,36 @@ export const GRAPEVINE_20: IssueProfile = {
   },
 };
 
+export const GRAPEVINE_16: IssueProfile = {
+  id: 'grapevine-16',
+  issue: 16,
+  released: '1993-07-27',
+  volumes: ['GV16a', 'GV16b', 'GV16c'],
+  executable: { disk: 0, name: 'Gv16', crunched: true },
+  clipStore: { disk: 0, name: 'ClipStore' },
+  stuff: { disk: 0, name: 'GrapevineStuff' },
+  sections: [
+    { section: 1, file: { disk: 0, name: 'GrapevineArticles#1' } },
+    { section: 2, file: { disk: 1, name: 'GrapevineArticles#2' } },
+    { section: 3, file: { disk: 2, name: 'GrapevineArticles#3' } },
+  ],
+  ignoredFiles: [],
+  stuffBlobs: [
+    { index: 0, kind: 'module' },
+    { index: 1, kind: 'screen', role: 'presents', width: 320, height: 256, depth: 5, description: '"LSD Presents"' },
+    { index: 2, kind: 'screen', role: 'title', width: 320, height: 256, depth: 5, description: '"Grapevine 16" title (stored uncompressed)' },
+    { index: 3, kind: 'screen', role: 'notice', width: 320, height: 256, depth: 5, description: 'PD notice (release date 27-07-93)' },
+    { index: 4, kind: 'module' },
+    { index: 5, kind: 'module' },
+  ],
+  screenOrder: ['presents', 'title', 'notice'],
+  fonts: {
+    kind: 'borrowed',
+    fromProfile: 'grapevine-21',
+    reason: "Gv16 is crunched and the core library does not unpack executables. The viewer app reads Gv16's own fonts via src/exe/viewer.ts; its text fonts are at GV21's offsets",
+  },
+};
+
 export const GRAPEVINE_17: IssueProfile = {
   id: 'grapevine-17',
   issue: 17,
@@ -222,6 +252,7 @@ export const GRAPEVINE_19: IssueProfile = {
 };
 
 export const PROFILES: Readonly<Record<string, IssueProfile>> = {
+  [GRAPEVINE_16.id]: GRAPEVINE_16,
   [GRAPEVINE_17.id]: GRAPEVINE_17,
   [GRAPEVINE_18.id]: GRAPEVINE_18,
   [GRAPEVINE_19.id]: GRAPEVINE_19,

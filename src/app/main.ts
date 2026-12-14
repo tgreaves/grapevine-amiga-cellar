@@ -3,14 +3,15 @@
  * each issue's own data (SPEC 12, 13.6). Deviations are logged in
  * DEVIATIONS.md.
  */
-import { GRAPEVINE_17, GRAPEVINE_18, GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
+import { GRAPEVINE_16, GRAPEVINE_17, GRAPEVINE_18, GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
 import { viewerAssets, type RequesterName, type ViewerAssets } from '../exe/viewer.js';
 import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../render/requester.js';
-import { pageStarts, renderPage, type PageBitmap } from '../render/page.js';
+import { GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderPage, type GlyphLayout, type PageBitmap } from '../render/page.js';
 import { composeScreen, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
 
-const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad: PadLayout }> = {
+const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad: PadLayout; glyphs?: GlyphLayout }> = {
+  '16': { profile: GRAPEVINE_16, files: ['adf/grapevine16-1.adf', 'adf/grapevine16-2.adf', 'adf/grapevine16-3.adf'], pad: PAD_GV19, glyphs: GLYPHS_GV16 },
   '17': { profile: GRAPEVINE_17, files: ['adf/grapevine17-1.adf', 'adf/grapevine17-2.adf', 'adf/grapevine17-3.adf'], pad: PAD_GV19 },
   '18': { profile: GRAPEVINE_18, files: ['adf/grapevine18-1.adf', 'adf/grapevine18-2.adf', 'adf/grapevine18-3.adf'], pad: PAD_GV19 },
   '19': { profile: GRAPEVINE_19, files: ['adf/grapevine19-1.adf', 'adf/grapevine19-2.adf', 'adf/grapevine19-3.adf'], pad: PAD_GV19 },
@@ -185,6 +186,7 @@ function pageBitmap(art: GartArticle): PageBitmap {
   const starts = pageStarts(text);
   const bitmap = renderPage({
     h2: L.assets.h2,
+    glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21,
     text,
     start: starts[state.page] ?? 0,
     braceAsColon: state.current < 0,
@@ -487,7 +489,7 @@ function printArticle(pageOnly: boolean, text: boolean, graphics: boolean): void
       }
       g.putImageData(d, 0, 0);
     } else if (!pic && text) {
-      const bm = renderPage({ h2: L.assets.h2, text: articleText(art), start: starts[p] ?? 0, colourOff: true, braceAsColon: state.current < 0, clip: () => undefined });
+      const bm = renderPage({ h2: L.assets.h2, glyphs: ISSUES[L.key]!.glyphs ?? GLYPHS_GV21, text: articleText(art), start: starts[p] ?? 0, colourOff: true, braceAsColon: state.current < 0, clip: () => undefined });
       g.fillStyle = '#000';
       for (let y = 0; y < 205; y++) for (let x = 0; x < 640; x++) {
         const o = y * 80 + (x >> 3);

@@ -137,6 +137,14 @@ Added 2026-12-14 (Internet Archive `grapevine-17`, MD5s verified). Release date 
 - `--GrapevineHeaders#2--` and `--GrapevineHeaders#3--` (plain hyphens, not soft hyphens) are filler (an Amiga executable; random bytes), not indexes
 - Viewer `Gv17`: same family as `Gv18`/`Gv19` (pad layout, hit areas, glyph offsets). Its music requester is titled **CHOOSE MUSIC**, so requester recognition MUST accept both CHOOSE MUSIC and SELECT MUSIC
 
+### 3.7 Issue 16 [V, C]
+
+Added 2026-12-14 (Internet Archive `grapevine-16`, files `LSD-GV16A`–`C`, MD5s verified). Release date 27-07-93 (PD notice; the Archive gives 1993-07-29).
+
+- 3 disks (`GV16a`–`GV16c`), 3 sections (98, 185, 94 articles), all `GART`; 9 picture articles. 47 clips. Three 320 × 256 × 5 screens. Modules "lard (tripping)", "over the moon", "dance". No headers files
+- `GrapevineStuff` blob 2 (the title screen) is **stored uncompressed** (no PowerPacker magic; packed length = unpacked length). A reader MUST accept uncompressed blobs
+- Viewer `Gv16`: Huffman-crunched; same family as 17–19 (pad layout, hit areas). **Hunk 2 glyph tables differ** from 0x8468 on: the 4 × 4 title font's first strip is 35 rows instead of 36, so everything after it sits 0xC0 earlier (second strip 0x83A8, 8 × 7 letters 0xA028, digits 0xDB38, symbol sets 0xEFCE and 0xF8CE, bit-reversal table 0x101E2). The `{O` code is unchanged, so in issue 16 the 4 × 4 font's upper strip is indexed correctly; the one-row offset seen in issue 21 (9.3) arose when the strip grew. A reader MUST take glyph offsets from per-issue data (`GlyphLayout` in `src/render/page.ts`)
+
 ## 4. PowerPacker compression
 
 Most data is compressed with PowerPacker [V]. A reader MUST implement the decompressor below.

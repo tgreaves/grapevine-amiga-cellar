@@ -4,7 +4,7 @@ import { loadIssue, getProfile, GRAPEVINE_20, GRAPEVINE_21, PROFILES, GrapevineI
 
 describe('loadIssue', () => {
   test('profiles are registered by id', () => {
-    expect(Object.keys(PROFILES).sort()).toEqual(['grapevine-17', 'grapevine-18', 'grapevine-19', 'grapevine-20', 'grapevine-21']);
+    expect(Object.keys(PROFILES).sort()).toEqual(['grapevine-16', 'grapevine-17', 'grapevine-18', 'grapevine-19', 'grapevine-20', 'grapevine-21']);
     expect(getProfile('grapevine-21')).toBe(GRAPEVINE_21);
     expect(() => getProfile('grapevine-22')).toThrow(/no issue profile/);
   });

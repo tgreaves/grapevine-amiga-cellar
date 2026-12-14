@@ -3,15 +3,13 @@
  * each issue's own data (SPEC 12, 13.6). Deviations are logged in
  * DEVIATIONS.md.
  */
-import { GRAPEVINE_13, GRAPEVINE_14, GRAPEVINE_15, GRAPEVINE_16, GRAPEVINE_17, GRAPEVINE_18, GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
+import { GRAPEVINE_8, GRAPEVINE_9A, GRAPEVINE_9B, GRAPEVINE_10A, GRAPEVINE_10B, GRAPEVINE_10C, GRAPEVINE_11, GRAPEVINE_12, GRAPEVINE_13, GRAPEVINE_14, GRAPEVINE_15, GRAPEVINE_16, GRAPEVINE_17, GRAPEVINE_18, GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
 import { viewerAssets, type RequesterName, type ViewerAssets } from '../exe/viewer.js';
 import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../render/requester.js';
 import { GLYPHS_GV14, GLYPHS_GV15, GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderPage, type GlyphLayout, type PageBitmap } from '../render/page.js';
 import { composeScreen, PAD_GV14, PAD_GV15, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
-import { OldViewer, type OldIssueConfig } from './oldviewer.js';
-import { OLD_GLYPHS_GV13 } from '../render/oldpage.js';
-import { OLD_PAD_GV13 } from '../render/oldscreen.js';
+import { OldViewer, OLD_GV8, OLD_GV9A, OLD_GV9B, OLD_GV10A, OLD_GV10B, OLD_GV10C, OLD_GV11, OLD_GV12, OLD_GV13, type OldIssueConfig } from './oldviewer.js';
 
 /** `old`: issues 8–13 run on the older viewer (src/app/oldviewer.ts, SPEC 17.4); `pad`/`glyphs` are for the GART viewer. */
 /**
@@ -20,7 +18,15 @@ import { OLD_PAD_GV13 } from '../render/oldscreen.js';
  * selector switches between them (DEVIATIONS D-12).
  */
 const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig; group?: string; disk?: number }> = {
-  '13': { profile: GRAPEVINE_13, files: ['adf/grapevine13-1.adf', 'adf/grapevine13-2.adf', 'adf/grapevine13-3.adf'], old: { glyphs: OLD_GLYPHS_GV13, pad: OLD_PAD_GV13, secret: 'ho ho ho' } },
+  '8': { profile: GRAPEVINE_8, files: ['adf/grapevine8-1.adf'], old: OLD_GV8 },
+  '9a': { profile: GRAPEVINE_9A, files: ['adf/grapevine9-1.adf'], old: OLD_GV9A, group: '9', disk: 1 },
+  '9b': { profile: GRAPEVINE_9B, files: ['adf/grapevine9-2.adf'], old: OLD_GV9B, group: '9', disk: 2 },
+  '10a': { profile: GRAPEVINE_10A, files: ['adf/grapevine10-1.adf'], old: OLD_GV10A, group: '10', disk: 1 },
+  '10b': { profile: GRAPEVINE_10B, files: ['adf/grapevine10-2.adf'], old: OLD_GV10B, group: '10', disk: 2 },
+  '10c': { profile: GRAPEVINE_10C, files: ['adf/grapevine10-3.adf'], old: OLD_GV10C, group: '10', disk: 3 },
+  '11': { profile: GRAPEVINE_11, files: ['adf/grapevine11-1.adf', 'adf/grapevine11-2.adf'], old: OLD_GV11 },
+  '12': { profile: GRAPEVINE_12, files: ['adf/grapevine12-1.adf', 'adf/grapevine12-2.adf', 'adf/grapevine12-3.adf'], old: OLD_GV12 },
+  '13': { profile: GRAPEVINE_13, files: ['adf/grapevine13-1.adf', 'adf/grapevine13-2.adf', 'adf/grapevine13-3.adf'], old: OLD_GV13 },
   '14': { profile: GRAPEVINE_14, files: ['adf/grapevine14-1.adf', 'adf/grapevine14-2.adf', 'adf/grapevine14-3.adf'], pad: PAD_GV14, glyphs: GLYPHS_GV14 },
   '15': { profile: GRAPEVINE_15, files: ['adf/grapevine15-1.adf', 'adf/grapevine15-2.adf', 'adf/grapevine15-3.adf'], pad: PAD_GV15, glyphs: GLYPHS_GV15 },
   '16': { profile: GRAPEVINE_16, files: ['adf/grapevine16-1.adf', 'adf/grapevine16-2.adf', 'adf/grapevine16-3.adf'], pad: PAD_GV19, glyphs: GLYPHS_GV16 },
@@ -146,7 +152,8 @@ function open(key: string, disks: Uint8Array[]): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>('nav button[data-issue]')) b.setAttribute('aria-pressed', String(b.dataset['issue'] === group));
   showDisks(key);
   music.switchIssue(issue);
-  setStatus(issue.notes.length ? `Loaded issue ${key}. ${issue.notes.length} note(s) in the console.` : `Loaded issue ${key}.`);
+  const label = cfg.group ? `issue ${cfg.group}, disk ${cfg.disk}` : `issue ${key}`;
+  setStatus(issue.notes.length ? `Loaded ${label}. ${issue.notes.length} note(s) in the console.` : `Loaded ${label}.`);
   for (const n of issue.notes) console.info(n);
   draw();
 }

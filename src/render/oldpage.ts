@@ -10,15 +10,22 @@
 
 /** Hunk-2 offsets of an old viewer's glyph tables and page data. */
 export interface OldGlyphLayout {
-  /** Fonts selected by {C}…{I}; fonts[0] is the default, {8} toggles it with `secondFont`. */
+  /**
+   * Fonts selected by {C}…{I} (gv11 onwards); fonts[0] is the default and {8}
+   * toggles it with `secondFont`. gv8–gv10 have one 224-glyph font and no {C}…{I}.
+   */
   fonts: number[];
   secondFont: number;
-  /** Symbol sets for bytes ≥ 0x80: {B} (default) and {b}; 18 bytes per glyph. */
-  altLatin1: number;
-  altCp437: number;
-  /** Double-width strips, {A} and {9}{A}: 16 rows × 0xC0 bytes, 2 bytes per glyph. */
-  doubleWidth: number;
-  doubleBoth: number;
+  /** Symbol sets for bytes ≥ 0x80, {B} (default) and {b}, 18 bytes per glyph; null (gv8–gv10): bytes ≥ 0x80 are font glyphs. */
+  altLatin1: number | null;
+  altCp437: number | null;
+  /** gv13: {B}/{b} leave the letter to be drawn; gv11/gv12 consume it. */
+  symbolCodeDrawsLetter: boolean;
+  /** Double-width strips, {A} and {9}{A}: 16 rows × 0xC0 bytes, 2 bytes per glyph; null (gv8, gv9): no {A}. */
+  doubleWidth: number | null;
+  doubleBoth: number | null;
+  /** What '}' draws as: ':' (gv11 onwards) or a space (gv8–gv10). */
+  closeBrace: number;
   /** Page palettes, 20 words: colour and "colour off" (mono). */
   paletteColour: number;
   paletteMono: number;
@@ -35,17 +42,39 @@ export interface OldGlyphLayout {
 }
 
 /** gv13 (SPEC 17.3). */
+const OLD_COMMON = { paletteColour: 0x28, paletteMono: 0x50, flashColour: 0x78, flashMono: 0x84 };
+/** gv8, gv9: codes 1–9 only, one 224-glyph font. */
+const OLD_GEN_A = { ...OLD_COMMON, secondFont: 0x1190, altLatin1: null, altCp437: null, symbolCodeDrawsLetter: false, doubleWidth: null, doubleBoth: null, closeBrace: 0x20 };
+/** gv10: adds {A}. */
+const OLD_GEN_B = { ...OLD_GEN_A, doubleWidth: 0x1f90, doubleBoth: 0x2b90 };
+/** gv11, gv12: the gv13 renderer at other offsets. */
+const OLD_GEN_C = { ...OLD_COMMON, secondFont: 0x980, altLatin1: 0x4530, altCp437: 0x4e30, symbolCodeDrawsLetter: false, doubleWidth: 0x2d30, doubleBoth: 0x3930, closeBrace: 0x3a };
+const FONTS_GV11_12 = (): number[] => [0x390, 0x980, 0xf80, 0x1570, 0x1b60, 0x2150, 0x2740];
+
+/** gv8 (renderer 0x17CA, glyphs 0x1F86). */
+export const OLD_GLYPHS_GV8: OldGlyphLayout = { ...OLD_GEN_A, fonts: [0x390], index: 0x208a, indexLength: 0x13aa, indexTitle: 0x3b06, noSuchPage: 0x3add, pageOfPages: 0x3b30 };
+/** gv91 (0x1820 / 0x1FCA) and gv92 (same code). */
+export const OLD_GLYPHS_GV9A: OldGlyphLayout = { ...OLD_GEN_A, fonts: [0x390], index: 0x208e, indexLength: 0x13d2, indexTitle: 0x3b9b, noSuchPage: 0x3b72, pageOfPages: 0x3bc5 };
+export const OLD_GLYPHS_GV9B: OldGlyphLayout = { ...OLD_GEN_A, fonts: [0x390], index: 0x208e, indexLength: 0x0a3a, indexTitle: 0x31e1, noSuchPage: 0x31b8, pageOfPages: 0x320b };
+/** gv10a–c (0x1866 / 0x200C). */
+export const OLD_GLYPHS_GV10A: OldGlyphLayout = { ...OLD_GEN_B, fonts: [0x390], index: 0x38ae, indexLength: 0x1c98, indexTitle: 0x5c81, noSuchPage: 0x5c58, pageOfPages: 0x5cab };
+export const OLD_GLYPHS_GV10B: OldGlyphLayout = { ...OLD_GEN_B, fonts: [0x390], index: 0x38ae, indexLength: 0x2e38, indexTitle: 0x6e21, noSuchPage: 0x6df8, pageOfPages: 0x6e4b };
+export const OLD_GLYPHS_GV10C: OldGlyphLayout = { ...OLD_GEN_B, fonts: [0x390], index: 0x38ae, indexLength: 0x0380, indexTitle: 0x4369, noSuchPage: 0x4340, pageOfPages: 0x4393 };
+/** gv11 (0x1CF0 / 0x25F8). */
+export const OLD_GLYPHS_GV11: OldGlyphLayout = { ...OLD_GEN_C, fonts: FONTS_GV11_12(), index: 0x58aa, indexLength: 0x5086, indexTitle: 0xb257, noSuchPage: 0xb22e, pageOfPages: 0xb281 };
+/** gv12 (0x1CD4 / 0x25DC). */
+export const OLD_GLYPHS_GV12: OldGlyphLayout = { ...OLD_GEN_C, fonts: FONTS_GV11_12(), index: 0x58aa, indexLength: 0x868e, indexTitle: 0xe849, noSuchPage: 0xe820, pageOfPages: 0xe873 };
+/** gv13 (0x1E0E / 0x2738). */
 export const OLD_GLYPHS_GV13: OldGlyphLayout = {
+  ...OLD_COMMON,
   fonts: [0x3b0, 0x9a0, 0xfa0, 0x1590, 0x1b80, 0x2170, 0x2760],
   secondFont: 0x9a0,
   altLatin1: 0x4610,
   altCp437: 0x4f10,
+  symbolCodeDrawsLetter: true,
   doubleWidth: 0x2d50,
   doubleBoth: 0x3950,
-  paletteColour: 0x28,
-  paletteMono: 0x50,
-  flashColour: 0x78,
-  flashMono: 0x84,
+  closeBrace: 0x3a,
   index: 0x599e,
   indexLength: 0x94b4,
   indexTitle: 0xf7d1,
@@ -74,7 +103,7 @@ export function newOldBitmap(): OldPageBitmap {
 class Renderer {
   colour = 1;
   font: number;
-  sym: number;
+  sym: number | null;
   flash = 0;
   dh = 0;
   dw = 0;
@@ -118,7 +147,7 @@ class Renderer {
       return a1;
     }
     if (this.dw) { // 0x2B72 / 0x2B7C
-      const strip = this.dh ? this.g.doubleBoth : this.g.doubleWidth;
+      const strip = (this.dh ? this.g.doubleBoth : this.g.doubleWidth)!;
       const nxt = this.tx(a1);
       const nxtS = nxt >= 0x80 ? nxt - 256 : nxt; // signed compares
       if (d5 === 0x20 && nxtS > 0x20) return a1; // a lone space: one cell, nothing drawn
@@ -132,7 +161,7 @@ class Renderer {
       if (!(nxtS < 0x20)) a1 += 1; // the following byte is eaten
       return a1;
     }
-    if (d5 >= 0x80) { // 0x288E: symbol set, 9 rows
+    if (d5 >= 0x80 && this.sym !== null) { // 0x288E: symbol set, 9 rows (gv8–gv10 use the font)
       const src = this.sym + (d5 - 0x80) * 18;
       for (const k of planes(this.colour & 7)) {
         for (let r = 0; r < 9; r++) this.put(a0 + k * OLD_PLANE + r * OLD_ROW, this.hb(src + 1 + 2 * r));
@@ -170,7 +199,7 @@ class Renderer {
         const d5 = d0;
         if (d0 < 0x20) break;
         a1++;
-        if (d0 === 0x7d) d0 = 0x3a; // '}' draws as ':'
+        if (d0 === 0x7d) d0 = G.closeBrace; // '}' draws as ':' (a space in gv8–gv10)
         let draw = true;
         if (!this.esc && d0 === 0x7b) {
           this.esc = 1;
@@ -183,10 +212,12 @@ class Renderer {
             else if (d1 === 0x30) a1 = this.link(a1, a6);
             else if (d1 === 0x39) { this.dh ^= 1; a1++; }
             else if (d1 === 0x38) { this.font = this.font === G.secondFont ? G.fonts[0]! : G.secondFont; a1++; }
-            else if (d1 === 0x41) { this.dw ^= 1; a1++; }
-            else if (d1 === 0x42) this.sym = G.altLatin1; // the letter is then drawn too
-            else if (d1 === 0x62) this.sym = G.altCp437;
-            else if (d1 >= 0x43 && d1 <= 0x49) { this.font = G.fonts[d1 - 0x43] ?? G.fonts[0]!; a1++; }
+            else if (d1 === 0x41 && G.doubleWidth !== null) { this.dw ^= 1; a1++; }
+            else if ((d1 === 0x42 || d1 === 0x62) && G.altLatin1 !== null) {
+              this.sym = d1 === 0x42 ? G.altLatin1 : G.altCp437;
+              if (!G.symbolCodeDrawsLetter) a1++; // gv13 draws the letter too
+            }
+            else if (d1 >= 0x43 && d1 <= 0x49 && G.fonts.length > 1) { this.font = G.fonts[d1 - 0x43] ?? G.fonts[0]!; a1++; }
             else if (d1 >= 0x31 && d1 <= 0x36) { this.colour = d1 - 0x30; a1++; }
             else handled = false;
             if (handled) continue;
@@ -262,12 +293,16 @@ export function oldPalette(h2: Uint8Array, g: OldGlyphLayout, mono: boolean, fla
   return pal;
 }
 
-/** Index hover (0x21D2): XOR plane 0 over the full width, 9 rows from row 3 + 9L − 1. */
-export function highlightOldLine(bm: OldPageBitmap, line: number): OldPageBitmap {
-  if (line < 0 || line >= 22 || !bm.links[line]) return bm;
+/**
+ * Index hover (gv13 0x21D2): XOR plane 0 for 9 rows from row 3 + 9L − 1, over
+ * `bytes` bytes from the column's left edge: the full width from gv10, one
+ * column's link in gv8 (40 bytes) and gv9 (36).
+ */
+export function highlightOldLine(bm: OldPageBitmap, line: number, column: 0 | 1 = 0, bytes = OLD_ROW): OldPageBitmap {
+  if (line < 0 || line >= 22 || !bm.links[22 * column + line]) return bm;
   const mem = bm.mem.slice();
-  const base = LEFT + line * 9 * OLD_ROW - OLD_ROW;
-  for (let y = 0; y < 9; y++) for (let b = 0; b < OLD_ROW; b++) mem[base + y * OLD_ROW + b] ^= 0xff;
+  const base = LEFT + 40 * column + line * 9 * OLD_ROW - OLD_ROW;
+  for (let y = 0; y < 9; y++) for (let b = 0; b < bytes; b++) mem[base + y * OLD_ROW + b] ^= 0xff;
   return { mem, links: bm.links };
 }
 

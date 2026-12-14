@@ -21,17 +21,42 @@ const PANEL_PLANE = 0x5f0;
 export interface OldPadArrow { at: number; lit: number; dim: number; rows: number }
 export interface OldPadLayout {
   left: OldPadArrow; right: OldPadArrow; top: OldPadArrow; bottom: OldPadArrow;
-  /** Image planes copied (gv13: 4 of the 5 stored, `move.w #3,d7`). */
+  /** Image planes copied (4 everywhere; gv13 stores 5 and copies 4, `move.w #3,d7`). */
   planes: number;
+  /** Panel bitplanes: 4 in gv8/gv9 (BPLCON0 0x4200), 5 from gv10. */
+  panelPlanes: 4 | 5;
+  /** Which pad square loads the next article (gv8: the bottom one). */
+  nextSquare: 'top' | 'bottom';
+  /** The top arrow is also lit while the selection is below this (gv11 100, gv12 41, gv13 70); null in gv8–gv10. */
+  topLitBelow: number | null;
+  /** gv8: the bottom arrow needs 0 ≤ selection ≤ max (others: selection ≥ 0). */
+  bottomLitNeedsMax: boolean;
 }
 
+const PAD_ARROWS_8_12 = {
+  left: { at: 0x203, lit: 0x090, dim: 0x160, rows: 13 },
+  right: { at: 0x206, lit: 0x0f8, dim: 0x1c8, rows: 13 },
+  top: { at: 0x09d, lit: 0x230, dim: 0x2e0, rows: 11 },
+  bottom: { at: 0x3e5, lit: 0x288, dim: 0x338, rows: 11 },
+  planes: 4,
+};
+/** gv8 (0x1C32). */
+export const OLD_PAD_GV8: OldPadLayout = { ...PAD_ARROWS_8_12, panelPlanes: 4, nextSquare: 'bottom', topLitBelow: null, bottomLitNeedsMax: true };
+/** gv9a/b (0x1C88). */
+export const OLD_PAD_GV9: OldPadLayout = { ...PAD_ARROWS_8_12, panelPlanes: 4, nextSquare: 'top', topLitBelow: null, bottomLitNeedsMax: false };
+/** gv10a–c (0x1CCA). */
+export const OLD_PAD_GV10: OldPadLayout = { ...PAD_ARROWS_8_12, panelPlanes: 5, nextSquare: 'top', topLitBelow: null, bottomLitNeedsMax: false };
+/** gv11 (0x2270). */
+export const OLD_PAD_GV11: OldPadLayout = { ...PAD_ARROWS_8_12, panelPlanes: 5, nextSquare: 'top', topLitBelow: 100, bottomLitNeedsMax: false };
+/** gv12 (0x2254). */
+export const OLD_PAD_GV12: OldPadLayout = { ...PAD_ARROWS_8_12, panelPlanes: 5, nextSquare: 'top', topLitBelow: 41, bottomLitNeedsMax: false };
 /** gv13 (0x23AA). */
 export const OLD_PAD_GV13: OldPadLayout = {
   left: { at: 0x253, lit: 0x090, dim: 0x16c, rows: 11 },
   right: { at: 0x256, lit: 0x0fe, dim: 0x1da, rows: 11 },
   top: { at: 0x0ed, lit: 0x248, dim: 0x2fc, rows: 9 },
   bottom: { at: 0x40d, lit: 0x2a2, dim: 0x356, rows: 9 },
-  planes: 4,
+  planes: 4, panelPlanes: 5, nextSquare: 'top', topLitBelow: 70, bottomLitNeedsMax: false,
 };
 
 export interface OldScreenInput {
@@ -107,7 +132,8 @@ export function composeOldScreen(input: OldScreenInput): Uint8ClampedArray<Array
 
   // Control panel, with the pad arrows copied in.
   const start = input.panels[input.panel];
-  const panel = input.h1.slice(start, start + PANEL_PLANE * 5);
+  const depth = input.padLayout.panelPlanes;
+  const panel = input.h1.slice(start, start + PANEL_PLANE * depth);
   for (const name of ['left', 'right', 'top', 'bottom'] as const) {
     const a = input.padLayout[name];
     let src = input.pad[name] ? a.lit : a.dim;
@@ -125,7 +151,7 @@ export function composeOldScreen(input: OldScreenInput): Uint8ClampedArray<Array
   for (let r = 0; r <= PANEL_LAST - PANEL_FIRST; r++) {
     for (let x = 0; x < 320; x++) {
       let idx = 0;
-      for (let k = 0; k < 5; k++) idx |= ((panel[k * PANEL_PLANE + r * PANEL_BYTES + (x >> 3)]! >> (7 - (x & 7))) & 1) << k;
+      for (let k = 0; k < depth; k++) idx |= ((panel[k * PANEL_PLANE + r * PANEL_BYTES + (x >> 3)]! >> (7 - (x & 7))) & 1) << k;
       put(PANEL_FIRST + r, 2 * x, ppal[idx]!);
       put(PANEL_FIRST + r, 2 * x + 1, ppal[idx]!);
     }

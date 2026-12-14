@@ -208,13 +208,18 @@ class Music {
     this.ensure();
     this.player = new ModPlayer(mod.load().bytes, this.ctx!.sampleRate);
     this.playing = n;
+    this.muted = false;
     void this.ctx!.resume();
   }
 
   /** Index of the module playing, or -1. */
   playing = -1;
 
-  stop(): void { this.player = null; this.playing = -1; }
+  stop(): void { this.player = null; this.playing = -1; this.muted = false; }
+
+  /** Sound on/off of issues 8–10 (gv8 0x2FE2): silences the channels; switching back on resumes the tune. */
+  muted = false;
+  toggleSound(): void { this.muted = !this.muted; }
 
   private ensure(): void {
     if (this.ctx) return;
@@ -223,7 +228,7 @@ class Music {
     this.node.onaudioprocess = (e) => {
       const l = e.outputBuffer.getChannelData(0);
       const r = e.outputBuffer.getChannelData(1);
-      if (this.player) this.player.fill(l, r); else { l.fill(0); r.fill(0); }
+      if (this.player && !this.muted) this.player.fill(l, r); else { l.fill(0); r.fill(0); }
     };
     this.node.connect(this.ctx.destination);
   }

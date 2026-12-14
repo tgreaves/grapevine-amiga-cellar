@@ -369,7 +369,7 @@ function oneDisk(id: string, issue: number, released: string, volume: string, ex
     sections: [{ section: 1, file: { disk: 0, name: articles } }],
     ignoredFiles: [],
     stuffBlobs: ONE_TUNE(`issue ${issue}`),
-    screenOrder: ['presents', 'title', 'notice'],
+    screenOrder: ['notice', 'presents', 'title'], // gv8–gv12: blob 3, 1, 2
     fonts: OLD_FONTS,
   };
 }
@@ -405,7 +405,7 @@ export const GRAPEVINE_11: IssueProfile = {
     { index: 4, kind: 'module' },
     { index: 5, kind: 'module' },
   ],
-  screenOrder: ['presents', 'title', 'notice'],
+  screenOrder: ['notice', 'presents', 'title'], // gv8–gv12: blob 3, 1, 2
   fonts: OLD_FONTS,
 };
 
@@ -431,7 +431,7 @@ export const GRAPEVINE_12: IssueProfile = {
     { index: 4, kind: 'module' },
     { index: 5, kind: 'module' },
   ],
-  screenOrder: ['presents', 'title', 'notice'],
+  screenOrder: ['notice', 'presents', 'title'], // gv8–gv12: blob 3, 1, 2
   fonts: OLD_FONTS,
 };
 

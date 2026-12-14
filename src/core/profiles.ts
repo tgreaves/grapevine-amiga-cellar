@@ -38,7 +38,8 @@ export interface IssueProfile {
   executable: FileRef & { crunched: boolean };
   /** The article index file; absent in issue 19, whose titles come from each articles file's own table. */
   headers?: FileRef;
-  clipStore: FileRef;
+  /** Absent in issues 8–13, which have no clip art. */
+  clipStore?: FileRef;
   stuff: FileRef;
   /** Articles file per section; section s (1-based) uses headers section s − 1. */
   sections: { section: number; file: FileRef }[];
@@ -311,7 +312,42 @@ export const GRAPEVINE_19: IssueProfile = {
   },
 };
 
+/**
+ * Issue 13 (SPEC 3.10): the older generation. Articles are TXT!/GFX! records,
+ * there is no ClipStore and no GrapevineHeaders; the viewer reads its index
+ * from its own data.
+ */
+export const GRAPEVINE_13: IssueProfile = {
+  id: 'grapevine-13',
+  issue: 13,
+  released: '1992-12-05',
+  volumes: ['GV13a', 'GV13b', 'GV13c'],
+  executable: { disk: 0, name: 'gv13', crunched: true },
+  stuff: { disk: 0, name: 'GrapevineStuff' },
+  sections: [
+    { section: 1, file: { disk: 0, name: 'GrapevineArticles#1' } },
+    { section: 2, file: { disk: 1, name: 'GrapevineArticles#2' } },
+    { section: 3, file: { disk: 2, name: 'GrapevineArticles#3' } },
+  ],
+  ignoredFiles: [],
+  stuffBlobs: [
+    { index: 0, kind: 'module' },
+    { index: 1, kind: 'screen', role: 'presents', width: 320, height: 256, depth: 5, description: '"LSD Presents" (Christmas)' },
+    { index: 2, kind: 'screen', role: 'title', width: 320, height: 256, depth: 5, description: '"Grapevine 13" title' },
+    { index: 3, kind: 'screen', role: 'notice', width: 320, height: 256, depth: 5, description: 'PD notice (release date 05-12-92)' },
+    { index: 4, kind: 'module' },
+    { index: 5, kind: 'module' },
+  ],
+  screenOrder: ['presents', 'title', 'notice'],
+  fonts: {
+    kind: 'borrowed',
+    fromProfile: 'grapevine-21',
+    reason: 'gv13 is crunched; the viewer app reads its own fonts via src/exe/viewer.ts',
+  },
+};
+
 export const PROFILES: Readonly<Record<string, IssueProfile>> = {
+  [GRAPEVINE_13.id]: GRAPEVINE_13,
   [GRAPEVINE_14.id]: GRAPEVINE_14,
   [GRAPEVINE_15.id]: GRAPEVINE_15,
   [GRAPEVINE_16.id]: GRAPEVINE_16,

@@ -134,7 +134,10 @@ export function parseArticlesFile(file: Uint8Array, headersCopy: ArticleTable | 
     throw new GrapevineFormatError(where, `table describes data to ${table.dataEnd}, but the file is ${file.length} bytes`);
   }
   const articles: ArticleLocation[] = table.entries.map((e) => {
-    if (!hasMagic(file, e.offset, 'GART')) throw new GrapevineFormatError(where, `entry ${e.index} "${e.title}" does not start with GART magic`, e.offset);
+    // Issues 8–13 hold TXT!/GFX! records instead (SPEC 7.8).
+    if (!hasMagic(file, e.offset, 'GART') && !hasMagic(file, e.offset, 'TXT!') && !hasMagic(file, e.offset, 'GFX!')) {
+      throw new GrapevineFormatError(where, `entry ${e.index} "${e.title}" does not start with GART, TXT! or GFX! magic`, e.offset);
+    }
     return { index: e.index, title: e.title, titleBytes: e.titleBytes, offset: e.offset, length: e.length, source: 'table' as const };
   });
   const notes: string[] = [];

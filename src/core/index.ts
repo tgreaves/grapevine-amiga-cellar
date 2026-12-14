@@ -9,6 +9,7 @@ export * from './powerpacker.js';
 export * from './hunks.js';
 export * from './articles.js';
 export * from './gart.js';
+export * from './txt.js';
 export * from './clips.js';
 export * from './stuff.js';
 export * from './fonts.js';

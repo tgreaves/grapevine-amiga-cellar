@@ -12,6 +12,7 @@ import { parseClipStore, decodeClipEntry, type ClipStore, type ClipImage } from 
 import { GrapevineIssueError, GrapevineFormatError } from './errors.js';
 import { extractFontsFromExecutable, type Font } from './fonts.js';
 import { parseGart, type GartArticle } from './gart.js';
+import { isOldRecord, parseOldRecord } from './txt.js';
 import { PROFILES, type FileRef, type IssueProfile, type ScreenRole } from './profiles.js';
 import { parseStuff, unpackStuffBlob, decodeScreen, describeModule, rawScreenSize, type RawScreen, type ProtrackerModule, type StuffBlob } from './stuff.js';
 import { isLoadFile } from './hunks.js';
@@ -211,7 +212,10 @@ export function loadIssue(diskImages: Uint8Array[], profile: IssueProfile, optio
         recovered: loc.source === 'recovered',
         offset: loc.offset,
         length: loc.length,
-        load: cached(() => parseGart(bytes.subarray(loc.offset, loc.offset + loc.length), w)),
+        load: cached(() => {
+          const rec = bytes.subarray(loc.offset, loc.offset + loc.length);
+          return isOldRecord(rec) ? parseOldRecord(rec, w) : parseGart(rec, w);
+        }),
       };
     });
     return { section, disk: ref.disk, volume, available: true, articles, headersCopy, file };
@@ -223,7 +227,10 @@ export function loadIssue(diskImages: Uint8Array[], profile: IssueProfile, optio
   }
 
   // ClipStore.
-  const clipStore = parseClipStore(requireFile(disks, profile, profile.clipStore), describeRef(profile, profile.clipStore));
+  // Issues 8–13 have no ClipStore (SPEC 3.10).
+  const clipStore = profile.clipStore
+    ? parseClipStore(requireFile(disks, profile, profile.clipStore), describeRef(profile, profile.clipStore))
+    : { unpackedLength: 0, clips: [], find: () => undefined };
   const clipCache = new Map<string, ClipImage>();
   const clip = (name: string): ClipImage | undefined => {
     const entry = clipStore.find(name);

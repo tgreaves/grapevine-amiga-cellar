@@ -18,9 +18,10 @@ export const LOCL_UNPACKED_SIZE = 2304;
 export const LOCL_PAGES = 64;
 export const PINF_UNPACKED_SIZE = 300;
 
-export type GartVariant = 'current' | 'older' | 'picture' | 'olderPicture';
+/** 'txt' and 'gfx' are the records of issues 8–13 (SPEC 7.8), presented as articles. */
+export type GartVariant = 'current' | 'older' | 'picture' | 'olderPicture' | 'txt' | 'gfx';
 
-const VARIANTS: Record<GartVariant, string> = {
+const VARIANTS: Record<'current' | 'older' | 'picture' | 'olderPicture', string> = {
   current: 'TEXT,CLIP,PALT,MISC,LOCL',
   older: 'TEXT,CLIP,PALT,MISC',
   picture: 'TEXT,CLIP,PALT,MISC,PINF,PICS,LOCL',
@@ -70,7 +71,7 @@ export function frameGart(container: Uint8Array, where = 'GART'): GartFraming {
   const sequence = chunks.map((c) => c.tag).filter((t) => KNOWN_TAGS.has(t));
   const unknownTags = chunks.map((c) => c.tag).filter((t) => !KNOWN_TAGS.has(t));
   const seq = sequence.join(',');
-  const variant = (Object.keys(VARIANTS) as GartVariant[]).find((v) => VARIANTS[v] === seq);
+  const variant = (Object.keys(VARIANTS) as (keyof typeof VARIANTS)[]).find((v) => VARIANTS[v] === seq);
   if (!variant) throw new GrapevineFormatError(where, `unrecognised chunk sequence ${seq}`);
   return { chunks, sequence, unknownTags, variant };
 }

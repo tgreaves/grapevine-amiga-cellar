@@ -105,7 +105,7 @@ export function loadViewer(file: Uint8Array): { hunks: Uint8Array[]; relocs: Map
   const empty = hunks.filter((h) => h.type !== HUNK_BSS && h.data.length === 0).length;
   if (empty === 0) return { hunks: hunks.map((h) => h.data), relocs: hunks.map((h) => h.relocs), crunched: false };
   const packer = hunks[hunks.length - 1];
-  const sizes = hunkSizes(packer.data);
+  const sizes = hunkSizes(packer.data, hunks.length - 2);
   const unpacked = splitHunks(decrunchStream(packer.data), sizes);
   return { hunks: unpacked.map((h) => h.data), relocs: unpacked.map((h) => h.relocs), crunched: true };
 }

@@ -273,11 +273,16 @@ function decrunchLz(code: Uint8Array, hdr: number): Uint8Array {
   return mem.slice(start, start + total);
 }
 
-/** Hunk longword counts from the decruncher's table, 0x14 bytes before the header (zero-terminated). */
-export function hunkSizes(code: Uint8Array): number[] {
+/**
+ * Hunk longword counts from the decruncher's table: the `slots` longwords
+ * just before the header, one per hunk the load file declares besides the
+ * stub and the packer (5 in gv13–gv21, 4 in gv8–gv12); a zero ends it early
+ * (the BSS hunk of gv13 onwards).
+ */
+export function hunkSizes(code: Uint8Array, slots = 5): number[] {
   const view = new DataView(code.buffer, code.byteOffset, code.byteLength);
   const sizes: number[] = [];
-  for (let o = headerOffset(code) - 0x14; o + 4 <= code.length; o += 4) {
+  for (let o = headerOffset(code) - 4 * slots, k = 0; k < slots && o + 4 <= code.length; o += 4, k++) {
     const n = view.getUint32(o);
     if (n === 0) break;
     sizes.push(n);

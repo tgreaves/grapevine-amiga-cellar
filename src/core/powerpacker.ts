@@ -19,13 +19,20 @@ export interface DecrunchOptions {
   expectedLength?: number;
 }
 
-export type PowerPackerMagic = 'PP20' | 'PPAK';
+/**
+ * Stream magics. Besides PowerPacker's own PP20/PPAK, Grapevine 8–13 put other
+ * four-byte tags in the same place, with the stream unchanged after them
+ * (SPEC 3.10): 'TXT!' on article texts, 0x19CCE7A2 and '????' on GrapevineStuff
+ * blobs in issues 8–10.
+ */
+export type PowerPackerMagic = 'PP20' | 'PPAK' | 'TXT!' | 'LSD1' | '????';
 
 /** The magic of a PowerPacker stream, or null if `b` doesn't start with one. */
 export function powerPackerMagic(b: Uint8Array): PowerPackerMagic | null {
-  if (b.length < 4 || b[0] !== 0x50 || b[1] !== 0x50) return null;
-  if (b[2] === 0x32 && b[3] === 0x30) return 'PP20';
-  if (b[2] === 0x41 && b[3] === 0x4b) return 'PPAK';
+  if (b.length < 4) return null;
+  const t = String.fromCharCode(b[0]!, b[1]!, b[2]!, b[3]!);
+  if (t === 'PP20' || t === 'PPAK' || t === 'TXT!' || t === '????') return t;
+  if (b[0] === 0x19 && b[1] === 0xcc && b[2] === 0xe7 && b[3] === 0xa2) return 'LSD1';
   return null;
 }
 

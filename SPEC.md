@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | SPEC.md, grapevine-amiga-cellar project |
-| **Version** | 0.6 (draft) |
+| **Version** | 0.7 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |
 | **Evidence base** | Both issues complete. Issue 20: `adf/grapevine20-1.adf`, SHA-256 `ca4fd3d1ad86bfee9866fb84075793114a94cc8397a800b8d74cc56f4b5fbe85`; `adf/grapevine20-2.adf`, SHA-256 `2d27f85df28e3f162248bd7642bea572c3e54acd26e8f01f50f658ce03f70032`. Issue 21, disk 1: `adf/grapevine21-1.adf`, SHA-256 `8be0177bca2259a7951c41df4b6e5894a7b97e3f81261ac7baf9c02c7a3d5c83`. Disk 2: `adf/grapevine21-2.adf`, SHA-256 `bcea6d390b5c0f7c16cd956ed7af7c581e3ef9e97cc493d83722a98ccbf72d11` |
@@ -18,6 +18,7 @@
 | 0.4 | 2026-12-14 | Original interface required per issue (13.6, R20–R23); R11 tightened to original control semantics; OQ-1 and OQ-17 marked blocking |
 | 0.5 | 2026-12-14 | `GV21` disassembled (hunk 0, with relocations). Section 9 rewritten from the code, with new tag [C]: font codes are `C`–`N` (not `A`–`L`); `9` = double height and `A` = double width; title fonts located; bytes ≥ 0x80 use Latin-1/CP437 symbol sets; stray braces drop only the `{`; clip orientation bits; column-reset rule; occupancy map. Screen layout from the copper list (12.3). OQ-4, -5, -6, -11, -12, -13 closed; OQ-1 largely answered; OQ-18 added |
 | 0.6 | 2026-12-14 | From the code: the index is a pre-built `GART` article embedded in `GV21` (12.4); `{0` is the index link code; control panels, hit areas, status strip and its colours (12.3, 12.5); colour 7 flashes against colour 0 every 41 frames, not against `PALT` set B (7.4); `KLIP` mode byte `L` = lores (7.7). OQ-7, -15, -18 closed |
+| 0.7 | 2026-12-14 | `GV20` decrunched (11.4): same program as `GV21`; per-issue viewer offsets tabulated; issue 20 panels and index confirmed different. OQ-17 closed |
 
 ## 1. Scope
 
@@ -99,7 +100,7 @@ The file formats are shared by issues 20 and 21 [V]. Layout facts the data doesn
 | `GrapevineStuff` blob roles and screen sizes | 10.4 | 10.2 |
 | Articles files (size) | `#1` 376,166 (disk 1); `#2` 809,540 (disk 2) | `#1` 23,710; `#2` 826,980 |
 | Clips in ClipStore | 45 (59,256 bytes unpacked) | 77 (112,690 bytes unpacked) |
-| Font table | Not yet located (OQ-17) | 11.2 |
+| Font table | 11.2 (same offsets, after decrunching, 11.4) | 11.2 |
 
 Other files on issue 20 [V]:
 - `Files/` holds reader extras: `Frontier.Save.lha` and `arexxexamps.lha` on disk 1, and AdItor and its doc on disk 2
@@ -644,11 +645,31 @@ file offset = 143,645 + 16 × (S_f + c − 32) + 2 y
 | IFF ILBM parser (`FORM ILBM BMHD CMAP BODY`) | Hunk 0/data | [V] strings present |
 | UI strings ("Page 00 of 00", "000 - ", "00:00.00", disk-swap prompts, save-article banner) | Data hunks | [V] |
 
-### 11.4 Issue 20 executable [V for structure; U for contents]
+### 11.4 Issue 20 executable [C]
 
-- `GV20` is a crunched executable: a 72-byte decruncher stub in hunk 0 (identical to the stub on `AdItor`) followed by packed data. No plain strings are visible
-- Its header declares 7 hunks: the stub, then hunks of nearly the same sizes as `GV21`'s, then 0x1262E longwords that presumably hold the packed data. Code is 0x1FC3 longwords (identical to `GV21`); chip data 0x65E1 (`GV21`: 0x65DE); data 0x4CBF and 0x4AE0 (`GV21`: 0x4BC8 and 0x498D); BSS 0x9C86 (identical). The unpacked viewer is therefore essentially the same program [I]
-- Font and panel offsets for issue 20 are not known until it is decrunched (OQ-17). Until then a recreation MAY use issue 21's fonts for issue 20, logged as a deviation
+`GV20` is crunched. Its loader file declares 7 hunks: a 72-byte stub (identical to AdItor's), four **empty** CODE/DATA hunks whose header sizes reserve the real hunks' memory (0x1FC3, chip 0x65E1, 0x4CBF, 0x4AE0 longwords), the BSS hunk (0x9C86) and a final CODE hunk of 59,296 bytes holding the decruncher and the packed data.
+
+**Decruncher** (final hunk, offsets within it):
+- Header at 0x1F0: `u32` unpacked size (295,566), `u32` packed size (58,792). Packed data follows at 0x1F8 and is unpacked **backwards and in place**, starting from the end of both regions
+- The bit stream is read backwards in 16-bit words (0xE8). Each block starts with two Huffman code tables (0x120: up to 16 code-length counts, then symbols of 9 and 4 bits) and their decoding limits (0x158), followed by a 16-bit symbol count (0x6A)
+- A symbol with bit 8 set is a literal byte. Otherwise it is a match length *n* (copy *n* + 3 bytes); a second symbol *k* from the distance table gives the distance (1 << *k*) | (*k* bits), with *k* = 0 meaning a 1-bit distance (0x7C–0xAC)
+- After each block, one bit says whether another block follows (0xB0)
+- The unpacked stream holds each hunk's data in turn (longword counts in a table at 0x1DC), then the relocations: per hunk, `u16` hunk number (negative = end), then groups of `u16` count + `u16` target hunk + count × `u16` deltas (0 = a `u32` follows), each delta ×2 added to a running offset (0x18C–0x1D6)
+- Reference implementation: `tools/gv20unpack.py`, `tools/gv20build.py` (rebuilds a normal load file)
+
+**Result:** the code hunk is byte-identical to `GV21`'s except for the 1,043 bytes of relocated addresses; relocation counts are identical. Per-issue viewer offsets:
+
+| Item | `GV21` | `GV20` |
+|---|---|---|
+| Hunk 2 glyph data (fonts, symbol sets, enlarged fonts, bit-reversal table) | as 9.1–9.4, 11.2 | identical offsets |
+| Embedded index `GART` (12.4) | hunk 2 + 0x1052E, 0x208A bytes | hunk 2 + 0x1052E, 0x2466 bytes |
+| Status string buffer | hunk 2 + 0x12E04 | hunk 2 + 0x131E0 |
+| Panel pointer table (12.5) | hunk 1 + 0x15C10 | hunk 1 + 0x15C1C |
+| Panels | hunk 1 + 0x15C18, 0x179C8 | hunk 1 + 0x15C24, 0x179D4 |
+| Main copper list | hunk 1 + 0x0 | hunk 1 + 0x0 (12 bytes longer) |
+| Page bitmap / status strip | hunk 1 + 0xA90 / 0x688 | hunk 1 + 0xA9C / 0x694 |
+
+Issue 20's panel artwork, panel palette and index differ from issue 21's [V]. A reader MUST take them from the issue's own executable.
 
 ## 12. Original viewer behaviour
 
@@ -803,7 +824,7 @@ The page edges and page buttons step one page; with the right mouse button held 
 | OQ-14 | How picture pages are shown: the meaning of `PINF` keys 0, 2, 4, 6; low resolution in a high-resolution page; page count | Emulator, issue 20 *Checkmate: part 1* |
 | OQ-15 | *Resolved in 0.6:* `L` = lores (7.7) | n/a |
 | OQ-16 | Whether the issue 20 viewer listed or loaded the 2 articles that are missing from the file's own table (5.5) | Emulator, issue 20 index, end of section 2 |
-| OQ-17 | Cruncher used for `GV20`, and font/panel locations once it is decrunched. **Blocking for R21 on issue 20** | Identify the stub; decrunch; or run it in an emulator and dump memory |
+| OQ-17 | *Resolved in 0.7 (11.4):* `GV20` decrunched; offsets tabulated | n/a |
 | OQ-18 | *Resolved in 0.6:* `{0` is the index link code; the `}`→`:` mode is index mode | n/a |
 
 ## 15. Reference implementation (non-normative)

@@ -1,4 +1,4 @@
-# Grapevine viewer (working name)
+# grapevine-amiga-cellar
 
 Reverse-engineering and browser recreation of *Grapevine*, the LSD Amiga scene diskmag.
 

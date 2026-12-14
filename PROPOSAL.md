@@ -114,5 +114,5 @@ Options 2 and 3 show readers the same thing; option 2 is simpler to defend.
 | D1 | Visibility | **Decided 2026-12-14: public, hosting the untouched ADFs**, parsed in the browser. Closest fit to the PD notice | n/a |
 | D2 | UI fidelity | **Decided 2026-12-14: full original interface (B).** Each issue's own panel graphics, index screen, status line and controls, pixel for pixel. Reason: panel graphics and music vary between issues, so the look and feel is part of each issue's identity. Modern alternatives only where the browser or touch screens leave no choice | n/a |
 | D3 | Ground truth | **Decided 2026-12-14: no emulator or real Amiga available; build without one.** Layout comes from analysing the viewer program (phase 0) | n/a |
-| D4 | Repository | **Decided 2026-12-14: local git repository only** (`/home/tmg/grapevine-re`). "grapevine-rerolled" rejected as a name; final name still to choose | n/a |
+| D4 | Repository | **Decided 2026-12-14: local git repository only.** Project name **grapevine-amiga-cellar** (`/home/tmg/grapevine-amiga-cellar`); each issue is a "vintage" in the cellar | n/a |
 | D5 | Scope | **Settled by events:** issues 20 and 21 both in hand, so the profile structure is built from the start | n/a |

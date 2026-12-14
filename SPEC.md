@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document** | SPEC.md, Grapevine reverse-engineering project |
+| **Document** | SPEC.md, grapevine-amiga-cellar project |
 | **Version** | 0.4 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |

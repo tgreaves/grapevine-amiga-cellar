@@ -4,7 +4,7 @@ Every intentional difference between this recreation and the original GV20/GV21 
 
 | # | Area | Original | Here | Why |
 |---|---|---|---|---|
-| D-01 | Issue choice | One issue per set of disks | Issue buttons and ADF drop zone above the screen | A site serves several issues |
+| D-01 | Issue choice and frame | One issue per set of disks, nothing around the screen | A frame around the screen: an issue rail grouped by era, an issue line, the controls of the current viewer, a start hint, About, mute, full screen, two frame styles (Workbench 1.3 / 2), an on-screen keypad for issues 5–7 on touch screens, and a drop target for your own ADFs | A site serves several issues to people who may not know the originals |
 | D-02 | Keys | F1–F10, Del, Help | Same keys, plus letter alternatives (I, H, O, M, C, G, Q, S) and Tab for the other panel | Browsers reserve some function keys (F1, F5, F10) |
 | D-03 | Touch | Mouse only | Tap = left button, long-press (0.5 s) = right button | Touch screens have no right button |
 | D-04 | Requesters | Original requesters | *Resolved:* drawn from the original requester definitions and tile sheet (SPEC 12.6). The "Searching" progress requester is not shown, because the search is instant | n/a |

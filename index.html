@@ -1,53 +1,97 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="wb2">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grapevine Cellar</title>
+  <meta name="description" content="LSD's Grapevine, the Amiga scene diskmag (1991–1995), read in your browser from the original disks.">
   <style>
-    html, body { margin: 0; background: #111; color: #aaa; font: 13px/1.4 system-ui, sans-serif; }
-    header { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; padding: 8px 12px; background: #181818; border-bottom: 1px solid #333; box-shadow: 0 2px 6px #000a; }
-    header h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.04em; color: #9c9; white-space: nowrap; }
-    main { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
-    #screen { image-rendering: pixelated; image-rendering: crisp-edges; cursor: default; touch-action: none; }
-    nav select { background: #222; color: #ccc; border: 1px solid #444; padding: 3px 6px; }
-    nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; }
-    nav button { background: #222; color: #ccc; border: 1px solid #444; padding: 4px 10px; cursor: pointer; }
-    nav button[aria-pressed="true"] { background: #2d4a2d; color: #fff; border-color: #5a5; }
-    #keys { max-width: 1280px; text-align: center; color: #777; }
-    #status { color: #c88; min-height: 1.4em; }
-    nav[hidden] { display: none; }
-    #drop { border: 1px dashed #444; padding: 6px 12px; color: #777; }
+    /* Two Workbench looks (frame only; the magazines draw themselves). */
+    :root[data-theme="wb13"] {
+      --bg: #0055aa; --fg: #ffffff; --win: #0055aa; --win-fg: #ffffff; --light: #ffffff; --dark: #000000;
+      --title-bg: #0055aa; --title-fg: #ffffff; --title-stripe: #ffffff; --hi: #ff8800; --hi-fg: #000000;
+      --btn: #0055aa; --btn-fg: #ffffff; --muted: #ffffffcc; --status: #ff8800; --link: #ff8800;
+      --font: "Topaz", "Topaz New", "Amiga Topaz", ui-monospace, "Courier New", monospace;
+    }
+    :root[data-theme="wb2"] {
+      --bg: #959595; --fg: #000000; --win: #aaaaaa; --win-fg: #000000; --light: #ffffff; --dark: #000000;
+      --title-bg: #6688bb; --title-fg: #ffffff; --title-stripe: #6688bb; --hi: #6688bb; --hi-fg: #ffffff;
+      --btn: #aaaaaa; --btn-fg: #000000; --muted: #333333; --status: #8b0000; --link: #002a80;
+      --font: system-ui, "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.45 var(--font); }
+    a { color: var(--link); }
+    button, select { font: inherit; color: var(--btn-fg); background: var(--btn); border: 2px solid; border-color: var(--light) var(--dark) var(--dark) var(--light); padding: 3px 9px; cursor: pointer; }
+    button:active, button[aria-pressed="true"] { border-color: var(--dark) var(--light) var(--light) var(--dark); background: var(--hi); color: var(--hi-fg); }
+    button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px dotted var(--hi); outline-offset: 1px; }
+
+    header { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 10px; background: var(--win); color: var(--win-fg); border-bottom: 2px solid var(--dark); }
+    header h1 { margin: 0 auto 0 0; font-size: 15px; font-weight: 700; letter-spacing: 0.03em; white-space: nowrap; }
+    header .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    header label { display: flex; gap: 4px; align-items: center; }
+    #github { color: var(--win-fg); }
+    #github svg { width: 18px; height: 18px; vertical-align: -4px; fill: currentColor; }
+
+    .layout { display: flex; align-items: flex-start; gap: 10px; padding: 10px; }
+    .window { background: var(--win); color: var(--win-fg); border: 2px solid; border-color: var(--light) var(--dark) var(--dark) var(--light); }
+    .window > .title { display: flex; align-items: center; gap: 8px; padding: 2px 6px; background: var(--title-bg); color: var(--title-fg); font-weight: 700; white-space: nowrap; overflow: hidden; }
+    :root[data-theme="wb13"] .window > .title::after { content: ""; flex: 1; height: 8px; background: repeating-linear-gradient(to bottom, var(--title-stripe) 0 1px, transparent 1px 3px); }
+    .window > .body { padding: 8px; }
+
+    #rail { flex: 0 0 210px; position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
+    #rail h2 { margin: 8px 0 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+    #rail h2:first-child { margin-top: 0; }
+    #rail .issue { display: flex; width: 100%; justify-content: space-between; gap: 8px; text-align: left; margin: 2px 0; }
+    #rail .issue .date { opacity: 0.8; font-size: 11px; }
+    #disks { display: flex; gap: 4px; align-items: center; margin: 2px 0 6px 14px; }
+    #disks[hidden] { display: none; }
+
+    #stage { flex: 1 1 auto; min-width: 0; }
+    #stage .body { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    #screen-wrap { position: relative; background: #000; line-height: 0; }
+    #screen-wrap:fullscreen { display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
+    #screen { image-rendering: pixelated; image-rendering: crisp-edges; cursor: default; touch-action: none; display: block; }
+    #start { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0 auto; width: max-content; max-width: 90%; padding: 6px 12px; line-height: 1.3; background: #000c; color: #fff; border: 1px solid #fff8; pointer-events: none; font: 13px var(--font); }
+    #start[hidden] { display: none; }
+    #info { font-weight: 700; text-align: center; }
+    #status { color: var(--status); min-height: 1.2em; text-align: center; }
+    #keys { max-width: 900px; margin: 0; text-align: center; color: var(--muted); }
+    #keypad { display: grid; grid-template-columns: repeat(6, 3.4em); gap: 4px; justify-content: center; }
+    #keypad[hidden] { display: none; }
+    #keypad button { padding: 8px 0; font-size: 12px; overflow: hidden; }
+
+    dialog { max-width: 640px; padding: 0; background: transparent; border: none; }
+    dialog::backdrop { background: #0008; }
+    dialog .body { padding: 12px 16px; }
+    dialog h3 { margin: 12px 0 4px; font-size: 13px; }
+    dialog p, dialog ul { margin: 4px 0 8px; }
+    dialog .close { float: right; margin: 0 0 6px 10px; }
+
+    @media (max-width: 960px) {
+      .layout { padding: 6px; gap: 6px; }
+      .window > .body { padding: 6px; }
+      .layout { flex-direction: column; align-items: stretch; }
+      #rail { position: static; max-height: none; flex: none; }
+      #rail .body { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+      #rail h2 { flex-basis: 100%; margin: 4px 0 0; }
+      #rail .issue { width: auto; }
+      #rail .issue .date { display: none; }
+      #disks { margin: 0; }
+    }
   </style>
 </head>
 <body>
   <header>
     <h1>Grapevine Cellar</h1>
-    <nav aria-label="Issue">
-      <span>Issue:</span>
-      <button data-issue="1">1</button>
-      <button data-issue="2">2</button>
-      <button data-issue="3">3</button>
-      <button data-issue="4">4</button>
-      <button data-issue="5">5</button>
-      <button data-issue="6">6</button>
-      <button data-issue="7">7</button>
-      <button data-issue="8">8</button>
-      <button data-issue="9">9</button>
-      <button data-issue="10">10</button>
-      <button data-issue="11">11</button>
-      <button data-issue="12">12</button>
-      <button data-issue="13">13</button>
-      <button data-issue="14">14</button>
-      <button data-issue="15">15</button>
-      <button data-issue="16">16</button>
-      <button data-issue="17">17</button>
-      <button data-issue="18">18</button>
-      <button data-issue="19">19</button>
-      <button data-issue="20">20</button>
-      <button data-issue="21">21</button>
-      <span id="drop">or drop Grapevine ADFs here</span>
-      <label>Size:
+    <div class="tools">
+      <label>Style
+        <select id="theme" aria-label="Frame style">
+          <option value="wb2">Workbench 2</option>
+          <option value="wb13">Workbench 1.3</option>
+        </select>
+      </label>
+      <label>Size
         <select id="size" aria-label="Screen size">
           <option value="fit">Fit window</option>
           <option value="1">1×</option>
@@ -56,19 +100,82 @@
           <option value="4">4×</option>
         </select>
       </label>
-    </nav>
-    <nav id="disks" aria-label="Disk" hidden></nav>
+      <button id="mute" aria-pressed="false" title="Mute the music">Mute</button>
+      <button id="fullscreen" title="Show the screen full screen">Full screen</button>
+      <button id="about-open">About</button>
+      <a id="github" href="https://github.com/tgreaves/grapevine-amiga-cellar" title="Source on GitHub" aria-label="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </div>
   </header>
-  <main>
-    <canvas id="screen" width="640" height="261" tabindex="0" aria-label="Grapevine screen"></canvas>
-    <div id="status" role="status"></div>
-    <p id="keys">
-      Keys as the original: ← → pages · ↑ ↓ choose article, Return loads · type a number + Return ·
-      Del index · Help help · F4 output · F5 music · F6 colour · F7/F8 first/last page · F9 go to page · F10 quit.
-      Browser-reserved keys also work as: I index, H help, O output, M music, C colour, G go to page, Q quit, Tab other panel.
-      Right-click arrows or page edges for first/last page; on touch, long-press acts as the right button.
-    </p>
-  </main>
+
+  <div class="layout">
+    <aside id="rail" class="window" aria-label="Issues">
+      <div class="title">Issues</div>
+      <div class="body" id="issues">
+        <h2>1991: the demo issues</h2>
+        <button class="issue" data-issue="1"><span>Issue 1</span><span class="date">Jun 1991</span></button>
+        <button class="issue" data-issue="2"><span>Issue 2</span><span class="date">Jul 1991</span></button>
+        <button class="issue" data-issue="3"><span>Issue 3</span><span class="date">Aug 1991</span></button>
+        <button class="issue" data-issue="4"><span>Issue 4</span><span class="date">Sep 1991</span></button>
+        <h2>1991: the first magazine</h2>
+        <button class="issue" data-issue="5"><span>Issue 5</span><span class="date">1991</span></button>
+        <button class="issue" data-issue="6"><span>Issue 6</span><span class="date">1991</span></button>
+        <button class="issue" data-issue="7"><span>Issue 7</span><span class="date">Dec 1991</span></button>
+        <h2>1992</h2>
+        <button class="issue" data-issue="8"><span>Issue 8</span><span class="date">1992</span></button>
+        <button class="issue" data-issue="9"><span>Issue 9</span><span class="date">4 Apr 1992</span></button>
+        <button class="issue" data-issue="10"><span>Issue 10</span><span class="date">30 Jun 1992</span></button>
+        <button class="issue" data-issue="11"><span>Issue 11</span><span class="date">8 Aug 1992</span></button>
+        <button class="issue" data-issue="12"><span>Issue 12</span><span class="date">5 Oct 1992</span></button>
+        <button class="issue" data-issue="13"><span>Issue 13</span><span class="date">5 Dec 1992</span></button>
+        <h2>1993–1995</h2>
+        <button class="issue" data-issue="14"><span>Issue 14</span><span class="date">25 Feb 1993</span></button>
+        <button class="issue" data-issue="15"><span>Issue 15</span><span class="date">9 May 1993</span></button>
+        <button class="issue" data-issue="16"><span>Issue 16</span><span class="date">27 Jul 1993</span></button>
+        <button class="issue" data-issue="17"><span>Issue 17</span><span class="date">9 Oct 1993</span></button>
+        <button class="issue" data-issue="18"><span>Issue 18</span><span class="date">12 Dec 1993</span></button>
+        <button class="issue" data-issue="19"><span>Issue 19</span><span class="date">12 Apr 1994</span></button>
+        <button class="issue" data-issue="20"><span>Issue 20</span><span class="date">10 Oct 1994</span></button>
+        <button class="issue" data-issue="21"><span>Issue 21</span><span class="date">22 Apr 1995</span></button>
+        <div id="disks" aria-label="Disk" hidden></div>
+      </div>
+    </aside>
+
+    <main id="stage" class="window">
+      <div class="title" id="win-title">Grapevine</div>
+      <div class="body">
+        <div id="screen-wrap">
+          <canvas id="screen" width="640" height="261" tabindex="0" aria-label="Grapevine screen"></canvas>
+          <div id="start" hidden>Click the screen or press a key to start</div>
+        </div>
+        <div id="info"></div>
+        <div id="status" role="status"></div>
+        <div id="keypad" hidden aria-label="On-screen keys"></div>
+        <p id="keys"></p>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="about" aria-labelledby="about-title">
+    <div class="window">
+      <div class="title" id="about-title">About Grapevine Cellar</div>
+      <div class="body">
+        <button class="close" id="about-close">Close</button>
+        <p><em>Grapevine</em> was a disk magazine for the Amiga scene, made by the group LSD and spread on floppy disks through PD libraries and swappers from 1991 to 1995: news, interviews, charts, adverts, letters and a lot of jokes, across 21 issues.</p>
+        <h3>What this site does</h3>
+        <ul>
+          <li>It loads each issue's <strong>original, untouched disk images</strong> (ADF files) and decodes them in your browser. Nothing is converted beforehand.</li>
+          <li>Each issue runs on a rebuild of <strong>its own viewer</strong>, with its own panels, fonts, colours, music and controls, because the look and feel changed from issue to issue. The controls for the issue you're reading are listed under the screen.</li>
+          <li>The viewers were rebuilt by taking the original programs apart, not by emulating an Amiga. Where the site has to behave differently (browser keys, touch screens, things a browser can't do), the change is recorded in the project's list of deviations.</li>
+        </ul>
+        <h3>Five programs</h3>
+        <p>Issues 1–4 are demos: one long text paged over a plasma (1–2) or a moiré pattern flashing to the music (3–4). Issues 5–7 are a keyboard-driven reader; 8–13 add a control panel and index links; 14–21 add clip art, requesters and search.</p>
+        <h3>Your own disks</h3>
+        <p>If you have Grapevine ADF files, drop them anywhere on this page to read them.</p>
+        <h3>Credits</h3>
+        <p><em>Grapevine</em> by LSD and its many contributors; the disks are shown with their original credits and distribution notices. This recreation: <a href="https://github.com/tgreaves/grapevine-amiga-cellar">grapevine-amiga-cellar</a>.</p>
+      </div>
+    </div>
+  </dialog>
   <script type="module" src="/src/app/main.ts"></script>
 </body>
 </html>

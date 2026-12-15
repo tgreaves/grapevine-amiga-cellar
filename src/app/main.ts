@@ -9,6 +9,7 @@ import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../rende
 import { GLYPHS_GV14, GLYPHS_GV15, GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderPage, type GlyphLayout, type PageBitmap } from '../render/page.js';
 import { composeScreen, PAD_GV14, PAD_GV15, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
+import { initFrame, issueOpened, startHint } from './frame.js';
 import { PlasmaViewer, PLASMA_GV1, PLASMA_GV2, type PlasmaConfig } from './plasma.js';
 import { DEMO_HEIGHT, DEMO_WIDTH, MoireViewer, MOIRE_GV3, MOIRE_GV4, type MoireConfig } from './moire.js';
 import { EarlyViewer, EARLY_GV5, EARLY_GV6, EARLY_GV7, type EarlyConfig } from './earlyviewer.js';
@@ -189,12 +190,20 @@ function started(key: string, cfg: (typeof ISSUES)[string], issue: Issue): void 
   state.search = null;
   pageCache = null;
   const group = cfg.group ?? key;
-  for (const b of document.querySelectorAll<HTMLButtonElement>('nav button[data-issue]')) b.setAttribute('aria-pressed', String(b.dataset['issue'] === group));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-issue]')) b.setAttribute('aria-pressed', String(b.dataset['issue'] === group));
   showDisks(key);
   music.switchIssue(issue);
-  const label = cfg.group ? `issue ${cfg.group}, disk ${cfg.disk}` : `issue ${key}`;
-  setStatus(issue.notes.length ? `Loaded ${label}. ${issue.notes.length} note(s) in the console.` : `Loaded ${label}.`);
+  setStatus('');
   for (const n of issue.notes) console.info(n);
+  issueOpened(Number(group), cfg.disk, sendKey);
+  startHint(true);
+  // Shareable address and the last issue read.
+  const url = new URL(location.href);
+  url.searchParams.set('issue', group);
+  if (cfg.disk) url.searchParams.set('disk', String(cfg.disk)); else url.searchParams.delete('disk');
+  history.replaceState(null, '', url);
+  localStorage.setItem('gv-issue', key);
+  canvas.focus(); // so keys go to the magazine, not the button just clicked
   draw();
 }
 
@@ -204,6 +213,8 @@ function showDisks(key: string): void {
   const group = ISSUES[key]!.group;
   const parts = group ? Object.entries(ISSUES).filter(([, c]) => c.group === group) : [];
   el.hidden = parts.length === 0;
+  // In the rail, right under the issue's button.
+  if (group) document.querySelector(`button[data-issue="${group}"]`)?.after(el);
   el.replaceChildren(...(parts.length ? [document.createTextNode('Disk:')] : []), ...parts.map(([k, c]) => {
     const b = document.createElement('button');
     b.textContent = String(c.disk);
@@ -675,6 +686,7 @@ function otherPanel(): void { state.panel = state.panel ? 0 : 1; draw(); }
 // ---------------------------------------------------------------- input
 
 function advanceIntro(): void {
+  startHint(false);
   music.unlock(state.loaded!.issue);
   state.introStep++;
   const old = state.loaded!.old;
@@ -908,10 +920,14 @@ function applySize(): void {
   const W = canvas.width;
   const H = canvas.height;
   let scale = Number(choice);
-  if (choice === 'fit') {
-    const room = (canvas.parentElement?.clientWidth ?? window.innerWidth) - 8;
+  if (document.fullscreenElement) {
+    scale = Math.max(1, Math.min(Math.floor(window.innerWidth / W), Math.floor(window.innerHeight / (H * PIXEL_ASPECT))));
+  } else if (choice === 'fit') {
+    const stage = document.querySelector<HTMLElement>('#stage .body');
+    const room = (stage?.clientWidth ?? window.innerWidth) - 20;
     const free = window.innerHeight - (canvas.getBoundingClientRect().top + window.scrollY) - 16;
     scale = Math.max(1, Math.min(Math.floor(room / W), Math.floor(free / (H * PIXEL_ASPECT))));
+    if (room < W) scale = room / W; // phones: shrink below 1× rather than overflow
   }
   canvas.style.width = `${W * scale}px`;
   canvas.style.height = `${H * PIXEL_ASPECT * scale}px`;
@@ -929,7 +945,7 @@ window.addEventListener('resize', applySize);
 applySize();
 
 // Issue selector and ADF drop.
-for (const b of document.querySelectorAll<HTMLButtonElement>('nav button[data-issue]')) b.addEventListener('click', () => { const k = issueKey(b.dataset['issue']!); if (k) void openIssue(k); });
+for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-issue]')) b.addEventListener('click', () => { const k = issueKey(b.dataset['issue']!); if (k) void openIssue(k); });
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', async (e) => {
   e.preventDefault();
@@ -955,4 +971,12 @@ function fromLatin1(s: string): Uint8Array {
 }
 
 const params = new URLSearchParams(location.search);
-void openIssue(issueKey(params.get('issue') ?? '', Number(params.get('disk') ?? 1)) ?? '21');
+const lastRead = localStorage.getItem('gv-issue') ?? '';
+void openIssue(issueKey(params.get('issue') ?? '', Number(params.get('disk') ?? 1)) ?? (lastRead in ISSUES ? lastRead : '21'));
+
+/** On-screen keypad keys (issues 5–7 on touch screens) go through the normal key handling. */
+function sendKey(key: string): void {
+  onKey({ key, repeat: false, shiftKey: false, preventDefault() {} } as unknown as KeyboardEvent);
+  canvas.focus();
+}
+initFrame(applySize, () => canvas.focus());

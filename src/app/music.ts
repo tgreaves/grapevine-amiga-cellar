@@ -245,6 +245,11 @@ class Music {
   muted = false;
   toggleSound(): void { this.muted = !this.muted; }
 
+  /** The site's mute button (independent of each issue's own sound controls). */
+  private master: GainNode | null = null;
+  masterMuted = false;
+  setMasterMuted(m: boolean): void { this.masterMuted = m; if (this.master) this.master.gain.value = m ? 0 : 1; }
+
   /** The Amiga audio filter (issues 5–7, F): a ~3.3 kHz low-pass, off at start. */
   private lowpass: BiquadFilterNode | null = null;
   filterOn = false;
@@ -280,8 +285,11 @@ class Music {
     this.lowpass = this.ctx.createBiquadFilter();
     this.lowpass.type = 'lowpass';
     this.lowpass.frequency.value = 22000;
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.masterMuted ? 0 : 1;
     this.node.connect(this.lowpass);
-    this.lowpass.connect(this.ctx.destination);
+    this.lowpass.connect(this.master);
+    this.master.connect(this.ctx.destination);
   }
 }
 

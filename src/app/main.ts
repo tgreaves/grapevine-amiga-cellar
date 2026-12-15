@@ -356,6 +356,8 @@ function draw(): void {
     else for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255; // black until the first click starts it
     return ctx.putImageData(img, 0, 0);
   }
+  // The pointer is visible unless a viewer hides it (set on every draw, so it can't leak between issues).
+  canvas.style.cursor = 'default';
   if (state.mode === 'intro') return drawIntro();
   if (L.early) {
     canvas.style.cursor = 'none'; // the early viewers show no pointer

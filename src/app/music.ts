@@ -221,6 +221,24 @@ class Music {
   muted = false;
   toggleSound(): void { this.muted = !this.muted; }
 
+  /** The Amiga audio filter (issues 5–7, F): a ~3.3 kHz low-pass, off at start. */
+  private lowpass: BiquadFilterNode | null = null;
+  filterOn = false;
+  toggleFilter(): void {
+    this.ensure();
+    this.filterOn = !this.filterOn;
+    this.lowpass!.frequency.value = this.filterOn ? 3300 : 22000;
+  }
+
+  /** Plays a module given as bytes (issues 5–7, whose modules aren't GrapevineStuff blobs). */
+  playBytes(mod: Uint8Array): void {
+    this.ensure();
+    this.player = new ModPlayer(mod, this.ctx!.sampleRate);
+    this.playing = 0;
+    this.muted = false;
+    void this.ctx!.resume();
+  }
+
   private ensure(): void {
     if (this.ctx) return;
     this.ctx = new AudioContext();
@@ -230,7 +248,11 @@ class Music {
       const r = e.outputBuffer.getChannelData(1);
       if (this.player && !this.muted) this.player.fill(l, r); else { l.fill(0); r.fill(0); }
     };
-    this.node.connect(this.ctx.destination);
+    this.lowpass = this.ctx.createBiquadFilter();
+    this.lowpass.type = 'lowpass';
+    this.lowpass.frequency.value = 22000;
+    this.node.connect(this.lowpass);
+    this.lowpass.connect(this.ctx.destination);
   }
 }
 

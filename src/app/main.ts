@@ -9,6 +9,7 @@ import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../rende
 import { GLYPHS_GV14, GLYPHS_GV15, GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderPage, type GlyphLayout, type PageBitmap } from '../render/page.js';
 import { composeScreen, PAD_GV14, PAD_GV15, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
+import { EarlyViewer, EARLY_GV5, EARLY_GV6, EARLY_GV7, type EarlyConfig } from './earlyviewer.js';
 import { OldViewer, OLD_GV8, OLD_GV9A, OLD_GV9B, OLD_GV10A, OLD_GV10B, OLD_GV10C, OLD_GV11, OLD_GV12, OLD_GV13, type OldIssueConfig } from './oldviewer.js';
 
 /** `old`: issues 8–13 run on the older viewer (src/app/oldviewer.ts, SPEC 17.4); `pad`/`glyphs` are for the GART viewer. */
@@ -17,7 +18,11 @@ import { OldViewer, OLD_GV8, OLD_GV9A, OLD_GV9B, OLD_GV10A, OLD_GV10B, OLD_GV10C
  * index), so each disk is an entry; the issue button opens disk 1 and a disk
  * selector switches between them (DEVIATIONS D-12).
  */
-const ISSUES: Record<string, { profile: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig; group?: string; disk?: number }> = {
+/** `early`: issues 5–7 run on the earliest viewer (src/app/earlyviewer.ts, SPEC 18) and have no IssueProfile. */
+const ISSUES: Record<string, { profile?: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig; early?: EarlyConfig; group?: string; disk?: number }> = {
+  '5': { files: ['adf/grapevine5-1.adf'], early: EARLY_GV5 },
+  '6': { files: ['adf/grapevine6-1.adf'], early: EARLY_GV6 },
+  '7': { files: ['adf/grapevine7-1.adf'], early: EARLY_GV7 },
   '8': { profile: GRAPEVINE_8, files: ['adf/grapevine8-1.adf'], old: OLD_GV8 },
   '9a': { profile: GRAPEVINE_9A, files: ['adf/grapevine9-1.adf'], old: OLD_GV9A, group: '9', disk: 1 },
   '9b': { profile: GRAPEVINE_9B, files: ['adf/grapevine9-2.adf'], old: OLD_GV9B, group: '9', disk: 2 },
@@ -55,6 +60,8 @@ interface Loaded {
   key: string;
   /** The older viewer, for issues 8–13; the GART fields below are then unused. */
   old: OldViewer | null;
+  /** The earliest viewer, for issues 5–7 (the GART fields and most of `issue` unused). */
+  early?: EarlyViewer | null;
   issue: Issue;
   assets: ViewerAssets;
   index: GartArticle;
@@ -126,7 +133,18 @@ async function fetchIssue(key: string): Promise<Uint8Array[]> {
 
 function open(key: string, disks: Uint8Array[]): void {
   const cfg = ISSUES[key]!;
-  const issue = loadIssue(disks, cfg.profile);
+  if (cfg.early) {
+    const early = new EarlyViewer(disks, cfg.early, { redraw: () => draw(), quit, filter: () => music.toggleFilter() });
+    // Only the intro screens and the module are read from `issue` for these issues.
+    const issue = {
+      screens: early.screens.map((s) => ({ width: s.width, height: s.height, depth: s.depth, decode: () => s })),
+      modules: [{ load: () => ({ bytes: early.module }) }],
+      notes: [],
+    } as unknown as Issue;
+    state.loaded = { key, old: null, early, issue, assets: null as unknown as ViewerAssets, index: null as unknown as GartArticle, articles: [] };
+    return started(key, cfg, issue);
+  }
+  const issue = loadIssue(disks, cfg.profile!);
   const articles = issue.sections.flatMap((s) => s.articles);
   if (cfg.old) {
     const old = new OldViewer(issue, cfg.old, { redraw: () => draw(), quit });
@@ -137,6 +155,10 @@ function open(key: string, disks: Uint8Array[]): void {
     const index = parseGart(assets.indexGart, `${issue.executable.name} embedded index`);
     state.loaded = { key, old: null, issue, assets, index, articles };
   }
+  started(key, cfg, issue);
+}
+
+function started(key: string, cfg: (typeof ISSUES)[string], issue: Issue): void {
   state.mode = 'intro';
   state.introStep = 0;
   state.current = -1;
@@ -298,6 +320,10 @@ function draw(): void {
   const L = state.loaded;
   if (!L) return;
   if (state.mode === 'intro') return drawIntro();
+  if (L.early) {
+    canvas.style.cursor = 'none'; // the early viewers show no pointer
+    return ctx.putImageData(new ImageData(L.early.render(), SCREEN_WIDTH, SCREEN_HEIGHT), 0, 0);
+  }
   if (L.old) {
     canvas.style.cursor = L.old.hidePointer ? 'none' : 'default';
     L.old.flashOn = state.flashOn;
@@ -628,7 +654,9 @@ function advanceIntro(): void {
   state.introStep++;
   const old = state.loaded!.old;
   if (state.introStep >= state.loaded!.issue.screens.length) {
-    if (old) { state.mode = 'viewer'; old.indexPage = 0; old.load(-1); } else show(-1);
+    const early = state.loaded!.early;
+    if (early) { state.mode = 'viewer'; early.start(); }
+    else if (old) { state.mode = 'viewer'; old.indexPage = 0; old.load(-1); } else show(-1);
   }
   else draw();
 }
@@ -685,6 +713,7 @@ function reqClick(m: { x: number; y: number }): void {
 function onKey(e: KeyboardEvent): void {
   if (!state.loaded) return;
   if (state.mode === 'intro') { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advanceIntro(); } return; } // 0x1278: Return or left click
+  if (state.loaded.early) return state.loaded.early.key(e);
   if (state.loaded.old) return state.loaded.old.key(e);
   if (state.req) return reqKey(e);
   if (promptKey(e)) return;
@@ -726,6 +755,7 @@ const BUTTONS: [number, number][] = [[4, 46], [50, 91], [95, 136], [140, 180], [
 function click(m: { x: number; y: number }, right: boolean): void {
   if (!state.loaded) return;
   if (state.mode === 'intro') return advanceIntro();
+  if (state.loaded.early) return state.loaded.early.click(right);
   if (state.loaded.old) return state.loaded.old.click(m, right);
   if (state.req) return reqClick(m);
   state.message = '';
@@ -769,7 +799,17 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   click(toMouse(e), e.button === 2);
+  // Issues 5–7: a held button keeps turning pages (gv5 polls the buttons every pass).
+  if (state.loaded?.early && state.mode === 'viewer') {
+    const right = e.button === 2;
+    window.clearInterval(holdTimer);
+    holdTimer = window.setInterval(() => state.loaded?.early?.click(right), 200);
+  }
 });
+let holdTimer = 0;
+const stopHold = () => window.clearInterval(holdTimer);
+window.addEventListener('pointerup', stopHold);
+window.addEventListener('pointercancel', stopHold);
 canvas.addEventListener('pointermove', (e) => {
   const old = state.loaded?.old;
   if (old && state.mode === 'viewer' && e.pointerType !== 'touch') return old.move(toMouse(e));
@@ -789,6 +829,13 @@ canvas.addEventListener('pointerup', (e) => {
   if (!longPressed) click(toMouse(e), false);
 });
 window.addEventListener('keydown', onKey);
+window.addEventListener('keyup', (e) => { if (state.mode === 'viewer') state.loaded?.early?.keyUp(e); });
+
+// Issues 5–7: inks 5 and 6 cycle every third frame (60 ms).
+window.setInterval(() => {
+  const early = state.loaded?.early;
+  if (early && state.mode === 'viewer' && early.tick()) draw();
+}, 60);
 
 // Flashing colour 7 (SPEC 7.4).
 window.setInterval(() => {
@@ -824,8 +871,8 @@ window.addEventListener('drop', async (e) => {
   e.preventDefault();
   const files = [...(e.dataTransfer?.files ?? [])];
   const disks = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
-  for (const [key, { profile }] of Object.entries(ISSUES)) {
-    try { open(key, disks); return; } catch (err) { console.info(`not ${profile.id}:`, (err as Error).message); }
+  for (const key of Object.keys(ISSUES)) {
+    try { open(key, disks); return; } catch (err) { console.info(`not issue ${key}:`, (err as Error).message); }
   }
   setStatus('Those disks were not recognised as a supported Grapevine issue.');
 });

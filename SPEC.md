@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | SPEC.md, grapevine-amiga-cellar project |
-| **Version** | 0.11 (draft) |
+| **Version** | 0.12 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |
 | **Evidence base** | Both issues complete. Issue 20: `adf/grapevine20-1.adf`, SHA-256 `ca4fd3d1ad86bfee9866fb84075793114a94cc8397a800b8d74cc56f4b5fbe85`; `adf/grapevine20-2.adf`, SHA-256 `2d27f85df28e3f162248bd7642bea572c3e54acd26e8f01f50f658ce03f70032`. Issue 21, disk 1: `adf/grapevine21-1.adf`, SHA-256 `8be0177bca2259a7951c41df4b6e5894a7b97e3f81261ac7baf9c02c7a3d5c83`. Disk 2: `adf/grapevine21-2.adf`, SHA-256 `bcea6d390b5c0f7c16cd956ed7af7c581e3ef9e97cc493d83722a98ccbf72d11` |
@@ -23,6 +23,7 @@
 | 0.9 | 2026-12-14 | Requesters (12.6), index hover highlight (12.4), article-open fades (12.5), intro wait (12.3). OQ-1 closed |
 | 0.10 | 2026-12-14 | `MISC` m1 and m2 meanings from the code (7.5); OQ-8 closed |
 | 0.11 | 2026-12-14 | Section 17: the older generation (issues 8–13): media, `TXT!`/`GFX!` records, the `gv13` page renderer, screen and interface, and the differences of the `gv8`–`gv12` viewers (17.6) |
+| 0.12 | 2026-12-15 | Section 18: the earliest viewer (issues 5–7) |
 
 ## 1. Scope
 
@@ -1032,3 +1033,45 @@ The `gv8`–`gv12` viewers are earlier builds of `gv13` and differ as follows. `
 - `gv11` numbers disk 2 from global 99 (globals 95–98 are a gap; the index has no links 096–099), and its stepping skips the gap (94 ↔ 99).
 - The intro order in all of 8–13 is notice (blob 3), presents (blob 1), title (blob 2). `gv11`'s title screen is 640 × 256 × 4.
 - Each disk of issues 9 and 10 indexes only its own articles; link NNN opens that disk's article NNN − 1.
+
+## 18. The earliest viewer: issues 5–7
+
+Issues 5, 6 and 7 (1991–92) use the earliest version of the viewer: one disk, a folder holding the viewer and `GRAPEDATA*.BIN` data files. [C] from the disassembled `GRAPEVINE5.EXE` and the unpacked issue 6/7 `grapevine.exe`, unless marked otherwise. gv6 is gv5 plus a password prompt and music loaded from a data file; gv7 differs from gv6 only in the data-file selection and the status-bar colour.
+
+### 18.1 Media
+
+| Issue | Folder | Viewer | Articles | Intro and music | Volume |
+|---|---|---|---|---|---|
+| 5 | `grapevine5` | `GRAPEVINE5.EXE`, plain load file | `GRAPEDATA1.BIN` (1–50) | `GRAPEDATA2.BIN` (2 screens); module in the viewer | `GRAPEVINE (THE BEST UK MAG)` |
+| 6 | `GRAPEVINE6` | `grapevine.exe`, PowerPacker executable | `GRAPEDATA1.bin` (1–59) | `GRAPEDATA2.bin` (2 screens + module) | `GRAPEVINE6-THE-MAGAZINE` |
+| 7 | `GRAPEVINE7` | `grapevine.exe`, PowerPacker executable | `GRAPEDATA0.bin` (1–83), `GRAPEDATA1.bin` (84–88) | `GRAPEDATA2.bin` | `GRAPECUCUMBER7` |
+
+- **PowerPacker executable**: hunk 0 is a 0x224-byte stub ending in `NF` + 2 bytes; its offset-width table is at +0x21C and the crunched length *C* at +0x20 (the immediate of `adda.l #C,a0`). Hunk 1 holds the PP20 stream body (4.1 without the magic and table). It unpacks to an ordinary load file (memory flags in bits 30–31 of the hunk types and sizes).
+- Issue 7's `GRAPEDATA3.bin` (a copy of article 81's record), the Coders Corner assets and `GV7INTRO.EXE` (run by the startup-sequence) are not read by the viewer.
+- Hunk roles: gv5 code H0, copper/panel/module H1, strings and tables H2, font H3; gv6/7 code H0, password tables H1, copper/panel H2, strings H3, font H4.
+
+### 18.2 Records
+
+Every blob is a u32 length *L* followed by an *L*-byte PP20 stream.
+
+- **Text record** (u16 type 0): four u32 offsets of figures A–D relative to the record (0 = none), then the text blob at +0x12.
+- **List record** (type ≠ 0): zero-terminated u32 blob offsets. Picture articles use it (one picture per page), and so does the intro file (+2 screen 1, +6 screen 2, +0xA module in 6/7).
+- **Picture** (figure or picture page): u16 planes, u16 hires flag, 32 colours, then 200 rows **row-interleaved** (each row: plane 0, plane 1, …; 40 or 80 bytes per plane row).
+- **Intro screen**: 320 × 256 lores, row-interleaved: 32 colours + 5 planes (51,264 bytes), or 16 colours + 4 planes (40,992; issue 5 screen 2).
+- **Article table** in the strings hunk, u32 per article *n* = 0…max (gv5 0x122C, gv6 0x1424, gv7 0x1868; max as u16 at 0x12FC / 0x1518 / 0x19D0 = 50 / 60 / 89). Entry 0 (the index) and, in 6/7, entry max (the private area) point into the strings hunk; the others are offsets into the article's data file. Titles: 38-byte records, 37 characters shown (gv5 0x9DA, gv6 0xA18, gv7 0x9F2).
+- **Music**: a ProTracker module with the header stripped: 31 × 8-byte sample records (length, finetune, volume, repeat, replen), song length at +0xF8, 128 positions at +0xFA, 4 zero bytes, patterns from +0x17E, then samples. The replayer zeroes finetune and treats Fxx as speed.
+
+### 18.3 Page renderer and screen
+
+- Pages are 44 line feeds: 2 columns of 22 lines, 8 × 8 cells, 80 cells across, into 3 hires planes of 16,000 bytes; no wrapping. The last page index is ⌊LF count / 44⌋.
+- `{1`–`{7` set the colour; `{{` draws `{`; any other `{x` drops the `{` and draws x.
+- The font is a 159-cell strip (row stride 0x13E), glyph *c* − 0x20, glyph in the high byte of each word; bytes past the strip read into the next row.
+- Fixed palette 0 0x000, 1 0xCCC, 2 0xF31, 3 0x5F2, 4 0x25F, 5 0xFF0, 6 0x0FF, 7 0x000 (hidden text: 0xFFF while R is held). Inks 5 and 6 fall in 15 steps every third frame (0xFF0 − 0x110·k, 0x0FF − 0x011·k).
+- Screen: lines 42–49 top bar (title, `PAGE NUMBER pp/ll`, both 0-based; black on 0x888); a bevel (52–54 0x666/0x444/0x222); page on 60–235; bevel 242–244; 247–254 status bar; 256–299 a 320 × 44 lores 3-plane panel (row-interleaved, grey palette 0x888 0xAAA 0x999 0x777 0x666 0x555 0x444 0x333), placed 7 lores pixels left of the page. Figures and picture pages replace lines 42–241 (no top bar).
+
+### 18.4 Interface
+
+- Keyboard: Left/Right pages; Up/Down step the selection (0…max) without loading; keypad digits enter a two-digit number into the status bar (`NN` + title, or `ARTICLE NUMBER INVALID`); Return loads it (not when half typed, too high, current, or the locked private area); Del the index (page 0); A–D figures (any key closes, consumed); G goto page (two digits, Return; 0-based; too high shows `PAGE NUMBER INVALID`); R hold to reveal; F audio filter; Help the help page (the next key closes it and also acts). Mouse: left button previous page, right next, repeating while held; no pointer.
+- Start-up: intro screens 1 and 2, the help page with blank bars, then the index.
+- gv7 bottom-bar ink: 0x811 for an article in `GRAPEDATA0` while `GRAPEDATA1` is resident, 0x060 for the reverse; black otherwise. Loading from the other file replaces the buffer.
+- Password (6/7, Esc): letters and Space, up to 12, Return. Stored as raw keyboard bytes. `COOL GUYS` / `CHRISTMAS` toggles the private area (article max) and flashes the background; `LET ME IN` / `LSDACCESS` shows a reply and reboots; 16 scene handles get personal replies (any key closes).

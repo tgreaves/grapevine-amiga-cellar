@@ -78,3 +78,9 @@ The original controls work in every issue. Where an original key is missing or r
 All 21 issues are complete. The main known approximations are timings the originals took from CPU speed, such as the demo issues' plasma drawing speed, intro holds and pattern changes; all are listed in `DEVIATIONS.md`.
 
 *Grapevine* was distributed through public-domain libraries; the disk images are served unmodified, distribution notices included.
+
+## Licence
+
+- **The recreation** (source code, tests, tools, research scripts, build files and documentation): MIT, see `LICENSE`.
+- **The disk images** in `adf/`: not covered. They remain the copyright of LSD and the magazine's contributors and are included unmodified under their original distribution notices (`adf/README.md`).
+- **The Topaz fonts** in `src/fonts/`: GNU GPL with font exception, by dMG/t!s^dS! (`src/fonts/README.md`, `src/fonts/COPYING`).

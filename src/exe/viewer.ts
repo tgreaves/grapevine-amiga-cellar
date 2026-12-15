@@ -4,6 +4,7 @@
  * and the embedded index article (hunk 2 + 0x1052E). SPEC 11, 12.3–12.5.
  */
 import { decrunchStream, hunkSizes, splitHunks } from './unpack.js';
+import { decrunch } from '../core/powerpacker.js';
 
 export interface ViewerProgram {
   hunks: Uint8Array[];
@@ -72,11 +73,11 @@ function parseLoadFile(file: Uint8Array): { sizes: number[]; hunks: RawHunk[] } 
       cur = null;
     }
     if (t === HUNK_CODE || t === HUNK_DATA) {
-      const n = L() * 4;
+      const n = (L() & 0x3fffffff) * 4; // size words may repeat the memory flags
       cur = { type: t, data: file.slice(p, p + n), relocs: new Map() };
       p += n;
     } else if (t === HUNK_BSS) {
-      cur = { type: t, data: new Uint8Array(L() * 4), relocs: new Map() };
+      cur = { type: t, data: new Uint8Array((L() & 0x3fffffff) * 4), relocs: new Map() };
     } else if (t === HUNK_RELOC32) {
       for (;;) {
         const n = L();
@@ -99,9 +100,34 @@ function parseLoadFile(file: Uint8Array): { sizes: number[]; hunks: RawHunk[] } 
   return { sizes, hunks };
 }
 
-/** Loads GV20/GV21, unpacking a crunched viewer (SPEC 11.4). */
+/**
+ * PowerPacker's crunched-executable form (issues 6 and 7, SPEC 18): a 0x224-byte
+ * stub hunk ending in 'NF' + 2 bytes, whose offset-width table sits at +0x21C and
+ * crunched length at +0x20, and a data hunk holding the PP20 stream body. The
+ * stream unpacks to an ordinary load file.
+ */
+function powerPackedExe(hunks: RawHunk[]): Uint8Array | null {
+  const stub = hunks[0]?.data;
+  const body = hunks[1]?.data;
+  if (hunks.length !== 2 || !stub || !body || stub.length !== 0x224 || stub[0x220] !== 0x4e || stub[0x221] !== 0x46) return null;
+  const c = new DataView(stub.buffer, stub.byteOffset, stub.byteLength).getUint32(0x20);
+  if (c > body.length || c < 8) throw new Error('viewer: PowerPacker executable length out of range');
+  const stream = new Uint8Array(8 + c);
+  stream.set([0x50, 0x50, 0x32, 0x30], 0);
+  stream.set(stub.subarray(0x21c, 0x220), 4);
+  stream.set(body.subarray(0, c), 8);
+  return decrunch(stream, { where: 'PowerPacker executable', maxLength: 4 * 1024 * 1024 });
+}
+
+/** Loads a viewer, unpacking a crunched one (SPEC 11.4, 17.1, 18). */
 export function loadViewer(file: Uint8Array): { hunks: Uint8Array[]; relocs: Map<number, number[]>[]; crunched: boolean } {
-  const { hunks } = parseLoadFile(file);
+  const { hunks: outer } = parseLoadFile(file);
+  const inner = powerPackedExe(outer);
+  if (inner) {
+    const { hunks: h } = parseLoadFile(inner);
+    return { hunks: h.map((x) => x.data), relocs: h.map((x) => x.relocs), crunched: true };
+  }
+  const hunks = outer;
   const empty = hunks.filter((h) => h.type !== HUNK_BSS && h.data.length === 0).length;
   if (empty === 0) return { hunks: hunks.map((h) => h.data), relocs: hunks.map((h) => h.relocs), crunched: false };
   const packer = hunks[hunks.length - 1];

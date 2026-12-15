@@ -67,6 +67,10 @@ class ModPlayer {
     return i < 0 ? period : Math.round(period * Math.pow(2, -ft / 96));
   }
 
+  /** Note starts (with an instrument number) in the last fill, by channel and sample index (issues 3–4's colour flashes). */
+  notes: { ch: number; at: number }[] = [];
+  private fillAt = 0;
+
   private processRow(): void {
     const pat = this.order[this.pos] ?? 0;
     for (let c = 0; c < 4; c++) {
@@ -78,6 +82,7 @@ class ModPlayer {
       ch.effect = b[2]! & 0x0f;
       ch.param = b[3]!;
       if (sampleNo > 0 && this.samples[sampleNo - 1]) { ch.sample = this.samples[sampleNo - 1]!; ch.volume = ch.sample.volume; }
+      if (sampleNo > 0 && this.notes.length < 256) this.notes.push({ ch: c, at: this.fillAt });
       const delayed = ch.effect === 0xe && ch.param >> 4 === 0xd;
       if (period && !delayed) {
         const p = ch.sample ? this.finetuned(period, ch.sample.finetune) : period;
@@ -160,7 +165,7 @@ class ModPlayer {
 
   fill(left: Float32Array, right: Float32Array): void {
     for (let i = 0; i < left.length; i++) {
-      if (this.tickLeft <= 0) { this.nextTick(); this.tickLeft += this.samplesPerTick; }
+      if (this.tickLeft <= 0) { this.fillAt = i; this.nextTick(); this.tickLeft += this.samplesPerTick; }
       this.tickLeft--;
       let l = 0, r = 0;
       for (let c = 0; c < 4; c++) {
@@ -212,6 +217,16 @@ class Music {
     void this.ctx!.resume();
   }
 
+  /** Note starts, timed in AudioContext seconds, for listeners to drain (issues 3–4). */
+  noteEvents: { ch: number; time: number }[] = [];
+  /** Note starts that are now audible. */
+  takeNotes(): number[] {
+    const now = this.ctx?.currentTime ?? 0;
+    const due: number[] = [];
+    while (this.noteEvents.length && this.noteEvents[0]!.time <= now) due.push(this.noteEvents.shift()!.ch);
+    return due;
+  }
+
   /** Index of the module playing, or -1. */
   playing = -1;
 
@@ -246,7 +261,11 @@ class Music {
     this.node.onaudioprocess = (e) => {
       const l = e.outputBuffer.getChannelData(0);
       const r = e.outputBuffer.getChannelData(1);
-      if (this.player && !this.muted) this.player.fill(l, r); else { l.fill(0); r.fill(0); }
+      if (this.player && !this.muted) {
+        this.player.fill(l, r);
+        for (const n of this.player.notes) if (this.noteEvents.length < 1024) this.noteEvents.push({ ch: n.ch, time: e.playbackTime + n.at / this.ctx!.sampleRate });
+        this.player.notes.length = 0;
+      } else { l.fill(0); r.fill(0); }
     };
     this.lowpass = this.ctx.createBiquadFilter();
     this.lowpass.type = 'lowpass';

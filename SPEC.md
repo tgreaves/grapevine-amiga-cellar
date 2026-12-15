@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | SPEC.md, grapevine-amiga-cellar project |
-| **Version** | 0.12 (draft) |
+| **Version** | 0.13 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |
 | **Evidence base** | Both issues complete. Issue 20: `adf/grapevine20-1.adf`, SHA-256 `ca4fd3d1ad86bfee9866fb84075793114a94cc8397a800b8d74cc56f4b5fbe85`; `adf/grapevine20-2.adf`, SHA-256 `2d27f85df28e3f162248bd7642bea572c3e54acd26e8f01f50f658ce03f70032`. Issue 21, disk 1: `adf/grapevine21-1.adf`, SHA-256 `8be0177bca2259a7951c41df4b6e5894a7b97e3f81261ac7baf9c02c7a3d5c83`. Disk 2: `adf/grapevine21-2.adf`, SHA-256 `bcea6d390b5c0f7c16cd956ed7af7c581e3ef9e97cc493d83722a98ccbf72d11` |
@@ -24,6 +24,7 @@
 | 0.10 | 2026-12-14 | `MISC` m1 and m2 meanings from the code (7.5); OQ-8 closed |
 | 0.11 | 2026-12-14 | Section 17: the older generation (issues 8–13): media, `TXT!`/`GFX!` records, the `gv13` page renderer, screen and interface, and the differences of the `gv8`–`gv12` viewers (17.6) |
 | 0.12 | 2026-12-15 | Section 18: the earliest viewer (issues 5–7) |
+| 0.13 | 2026-12-15 | Section 19: the demo programs (issues 1–4): crunchers, text, and the moiré engine of issues 3 and 4 |
 
 ## 1. Scope
 
@@ -1075,3 +1076,36 @@ Every blob is a u32 length *L* followed by an *L*-byte PP20 stream.
 - Start-up: intro screens 1 and 2, the help page with blank bars, then the index.
 - gv7 bottom-bar ink: 0x811 for an article in `GRAPEDATA0` while `GRAPEDATA1` is resident, 0x060 for the reverse; black otherwise. Loading from the other file replaces the buffer.
 - Password (6/7, Esc): letters and Space, up to 12, Return. Stored as raw keyboard bytes. `COOL GUYS` / `CHRISTMAS` toggles the private area (article max) and flashes the background; `LET ME IN` / `LSDACCESS` shows a reply and reboots; 16 scene handles get personal replies (any key closes).
+
+## 19. The demo programs: issues 1–4
+
+Issues 1–4 (1991) are each one self-booting program, `N.exe` on a single disk, coded by "Monty Python": one long text shown page by page over an animated background, with intro and outro pictures and one module. They are not magazine viewers. The full analysis is in `research/issues1-4/` (`crunchers.md`, `program.md`); this section is the part the port relies on. Issues 3 and 4 are implemented; 1 and 2 are not yet.
+
+### 19.1 Crunchers
+
+- **Double Action v1.0** (issues 1–3, signature ` Double Action v1.0 `): a parameter block after the decruncher gives the packed range, two escape bytes, destination, final end, entry and a margin. Pass 1 is LZ, read backwards with an MSB-first, sentinel-terminated longword bit reader (3-bit codes: literal runs of 1–6, two groups of match lengths 2–266, longer literal runs up to 65,536; offset classes 7/8 bits + 2/$82, or in issue 1 8/9/10 bits + 2/$102/$302, chosen by the stub's `343C 0302`). Pass 2 is a backwards run-length pass (`v n ESC_RUN`, `n ESC_ZERO`, n = 0 meaning 256). Issue 3's stub sits behind a "1 MB needed" check. Load address = entry: $28000, $20000, $16000.
+- **DEFJAM** (issue 4, ` DEFJAM `): LZ read backwards with an LSB-first bit reader, literals coded as indices into a 256-byte frequency table (3/6/6/7 bits), matches of length 2–270 with a 6-bit offset; then a forward run-length pass (`$89 00` = $89, `$89 n v` = n + 3 × v) into $C0. The stub stops on its input pointer and so reads $400 bytes past the LZ output; the real image ends exactly at output $7E000 and is clipped there.
+- Test vectors (sha1 of the image, first 12 digits): issue 1 `be588bc0168e`, 2 `cb18e5e156af`, 3 `5c504a7cf7a9`, 4 `5e8161831a59`.
+
+### 19.2 Text
+
+A text runs from a leading `xx` to a trailing `xx`; a page is the bytes between one `x` and the next (rendering starts two bytes after the `x`). Any byte below $20 ends a line. Lines are centred: with *n* = bytes ≥ $20 on the line, character *c* (1-based) is at x = 8 + 16*c* + 8(20 − *n*), y = 8 + pitch × line. `a` is drawn as a space; everything else is glyph *c* − $20 of a 16 × 16 font. There are no other codes.
+
+### 19.3 Issues 3 and 4: the moiré engine
+
+| | Issue 3 | Issue 4 |
+|---|---|---|
+| Text, font (16 × 16 × 3, row-interleaved), stride, pitch | $4334C, $47A1C, 118, 16 | $225D4, $270F0, 120, 17 |
+| Pattern sets (m1, m2, K, table ×9), Lissajous table | $41698, $42F46 | $20920, $221CE |
+| Typing masks (4 × 16 B × 48 rows) | $4903C, $4933C, $4963C, $4993C | $28770, $28A70, $28D70, $29070 |
+| Text colours 1–7 | $ADF $000 $5BF $08D $05A $036 $023 | $EEE $CCC $AAA $888 $666 $444 $222 |
+| Module (header-stripped, 18.2) | $19D54–$407F3 | $3E3C–$1FA85 |
+| Intro A / B, outro | $58F34 (4 planes), $4C734 (5), B with the strip $49C3C on rows 201–255 | $42370 (4), $35B70 (5), $29370 (5) |
+
+- **Screen**: 340 lores pixels × lines 35–311 (bitmap columns 5–344 of a 352-px bitmap). Text (PF1, 3 planes) is in front of two pattern layers (PF2).
+- **Pattern** *n*: P(x, y) = ((S[((x + 80)·m1) & 511] + S[((y + 109)·m2) & 511])·K & $FFFF) >> 11 & 1, 352 × 347. Layer 1 = P[(Y + y1)·352 + X + 2 + x1], layer 2 = P[(Y + y2)·352 + X + 17 − x2] (linear index), where x1, y1, x2, y2 = L[phase] >> 2 and the phases advance by 5, 7, 8, 6 per frame (start 0, $80, $32, $B2). Layer colours: 1 → COLOR09, 2 → COLOR10, both → COLOR11, none → COLOR00.
+- **Colours**: a note with an instrument on channel 0/1/2/3 sets COLOR00 = $222 (issue 4 $555) / COLOR09 = $800 / COLOR10 = $080 / COLOR11 = $008; every 2 frames they fade by $111 / $100 / $010 / $001. No flashes during the 50-frame countdown before a pattern swap.
+- **Pattern schedule**: set 8 first, then 7, 5, 4, 3, 2, 1, 0, then 8…0 repeating; each shows for about 45 s [E] (the original's time to draw three patterns), with a 50-frame dark countdown before each swap.
+- **Typing**: a page change clears the text at once and queues one entry per character; every 2nd frame entries t…t + 7 are blitted, entry t + k through mask frame 7 − k (dest = mask ? glyph : dest), so each glyph grows over 8 steps. The mask set rotates per page: 2, 1, 0, 3, …
+- **Controls**: mouse buttons sampled every frame; left = previous page, right = next (acted on only when typing has finished), both = quit (after typing: clear, outro).
+- **Intro**: picture A fades in (45 frames: 15 rounds of R, G and B steps), holds, fades out; picture B likewise; then the text. The holds stand in for the original's pattern computation time [E]. **Outro**: the outro picture fades in, holds 201 (issue 3) / 301 (issue 4) frames, fades to black and to white; the original then reboots.

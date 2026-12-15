@@ -9,6 +9,7 @@ import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../rende
 import { GLYPHS_GV14, GLYPHS_GV15, GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderPage, type GlyphLayout, type PageBitmap } from '../render/page.js';
 import { composeScreen, PAD_GV14, PAD_GV15, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
+import { DEMO_HEIGHT, DEMO_WIDTH, MoireViewer, MOIRE_GV3, MOIRE_GV4, type MoireConfig } from './moire.js';
 import { EarlyViewer, EARLY_GV5, EARLY_GV6, EARLY_GV7, type EarlyConfig } from './earlyviewer.js';
 import { OldViewer, OLD_GV8, OLD_GV9A, OLD_GV9B, OLD_GV10A, OLD_GV10B, OLD_GV10C, OLD_GV11, OLD_GV12, OLD_GV13, type OldIssueConfig } from './oldviewer.js';
 
@@ -19,7 +20,10 @@ import { OldViewer, OLD_GV8, OLD_GV9A, OLD_GV9B, OLD_GV10A, OLD_GV10B, OLD_GV10C
  * selector switches between them (DEVIATIONS D-12).
  */
 /** `early`: issues 5–7 run on the earliest viewer (src/app/earlyviewer.ts, SPEC 18) and have no IssueProfile. */
-const ISSUES: Record<string, { profile?: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig; early?: EarlyConfig; group?: string; disk?: number }> = {
+/** `demo`: issues 3–4 are self-booting demo programs (src/app/moire.ts, SPEC 19). */
+const ISSUES: Record<string, { profile?: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig; early?: EarlyConfig; demo?: MoireConfig; group?: string; disk?: number }> = {
+  '3': { files: ['adf/grapevine3-1.adf'], demo: MOIRE_GV3 },
+  '4': { files: ['adf/grapevine4-1.adf'], demo: MOIRE_GV4 },
   '5': { files: ['adf/grapevine5-1.adf'], early: EARLY_GV5 },
   '6': { files: ['adf/grapevine6-1.adf'], early: EARLY_GV6 },
   '7': { files: ['adf/grapevine7-1.adf'], early: EARLY_GV7 },
@@ -62,6 +66,8 @@ interface Loaded {
   old: OldViewer | null;
   /** The earliest viewer, for issues 5–7 (the GART fields and most of `issue` unused). */
   early?: EarlyViewer | null;
+  /** The demo programs of issues 3–4. */
+  demo?: MoireViewer | null;
   issue: Issue;
   assets: ViewerAssets;
   index: GartArticle;
@@ -133,6 +139,13 @@ async function fetchIssue(key: string): Promise<Uint8Array[]> {
 
 function open(key: string, disks: Uint8Array[]): void {
   const cfg = ISSUES[key]!;
+  setCanvas(cfg.demo ? DEMO_WIDTH : SCREEN_WIDTH, cfg.demo ? DEMO_HEIGHT : SCREEN_HEIGHT);
+  if (cfg.demo) {
+    const demo = new MoireViewer(disks, cfg.demo, { quit, notes: () => music.takeNotes() });
+    const issue = { screens: [], modules: [{ load: () => ({ bytes: demo.module }) }], notes: [] } as unknown as Issue;
+    state.loaded = { key, old: null, demo, issue, assets: null as unknown as ViewerAssets, index: null as unknown as GartArticle, articles: [] };
+    return started(key, cfg, issue);
+  }
   if (cfg.early) {
     const early = new EarlyViewer(disks, cfg.early, { redraw: () => draw(), quit, filter: () => music.toggleFilter() });
     // Only the intro screens and the module are read from `issue` for these issues.
@@ -319,6 +332,13 @@ function statusLeft(): string {
 function draw(): void {
   const L = state.loaded;
   if (!L) return;
+  if (L.demo) {
+    canvas.style.cursor = 'none';
+    const img = ctx.createImageData(DEMO_WIDTH, DEMO_HEIGHT);
+    if (state.mode === 'viewer') L.demo.draw(img.data);
+    else for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255; // black until the first click starts it
+    return ctx.putImageData(img, 0, 0);
+  }
   if (state.mode === 'intro') return drawIntro();
   if (L.early) {
     canvas.style.cursor = 'none'; // the early viewers show no pointer
@@ -655,7 +675,9 @@ function advanceIntro(): void {
   const old = state.loaded!.old;
   if (state.introStep >= state.loaded!.issue.screens.length) {
     const early = state.loaded!.early;
-    if (early) { state.mode = 'viewer'; early.start(); }
+    const demo = state.loaded!.demo;
+    if (demo) { state.mode = 'viewer'; demo.start(); }
+    else if (early) { state.mode = 'viewer'; early.start(); }
     else if (old) { state.mode = 'viewer'; old.indexPage = 0; old.load(-1); } else show(-1);
   }
   else draw();
@@ -713,6 +735,7 @@ function reqClick(m: { x: number; y: number }): void {
 function onKey(e: KeyboardEvent): void {
   if (!state.loaded) return;
   if (state.mode === 'intro') { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advanceIntro(); } return; } // 0x1278: Return or left click
+  if (state.loaded.demo) return state.loaded.demo.key(e);
   if (state.loaded.early) return state.loaded.early.key(e);
   if (state.loaded.old) return state.loaded.old.key(e);
   if (state.req) return reqKey(e);
@@ -755,6 +778,7 @@ const BUTTONS: [number, number][] = [[4, 46], [50, 91], [95, 136], [140, 180], [
 function click(m: { x: number; y: number }, right: boolean): void {
   if (!state.loaded) return;
   if (state.mode === 'intro') return advanceIntro();
+  if (state.loaded.demo) return; // buttons are sampled every frame (see demoButtons)
   if (state.loaded.early) return state.loaded.early.click(right);
   if (state.loaded.old) return state.loaded.old.click(m, right);
   if (state.req) return reqClick(m);
@@ -807,6 +831,18 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 let holdTimer = 0;
+/** Issues 3–4 read the mouse buttons every frame: left 1, right 2, both 3 (= quit). Touch: left/right half of the screen. */
+function demoButtons(e: PointerEvent, down: boolean): void {
+  const demo = state.loaded?.demo;
+  if (!demo) return;
+  if (e.pointerType === 'touch') {
+    const r = canvas.getBoundingClientRect();
+    demo.buttons = down ? (e.clientX - r.left > r.width / 2 ? 2 : 1) : 0;
+  } else demo.buttons = e.buttons & 3;
+}
+canvas.addEventListener('pointerdown', (e) => demoButtons(e, true));
+canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') demoButtons(e, true); });
+window.addEventListener('pointerup', (e) => demoButtons(e, false));
 const stopHold = () => window.clearInterval(holdTimer);
 window.addEventListener('pointerup', stopHold);
 window.addEventListener('pointercancel', stopHold);
@@ -831,6 +867,20 @@ canvas.addEventListener('pointerup', (e) => {
 window.addEventListener('keydown', onKey);
 window.addEventListener('keyup', (e) => { if (state.mode === 'viewer') state.loaded?.early?.keyUp(e); });
 
+// Issues 3–4: the demo programs run at 50 frames per second.
+let demoClock = 0;
+function demoLoop(t: number): void {
+  const demo = state.loaded?.demo;
+  if (demo && state.mode === 'viewer') {
+    if (!demoClock || t - demoClock > 500) demoClock = t;
+    let n = 0;
+    while (t - demoClock >= 20 && n < 10) { demo.frame(); demoClock += 20; n++; }
+    if (n) draw();
+  } else demoClock = 0;
+  requestAnimationFrame(demoLoop);
+}
+requestAnimationFrame(demoLoop);
+
 // Issues 5–7: inks 5 and 6 cycle every third frame (60 ms).
 window.setInterval(() => {
   const early = state.loaded?.early;
@@ -850,14 +900,23 @@ const sizeSelect = document.querySelector<HTMLSelectElement>('#size')!;
 const PIXEL_ASPECT = 2;
 function applySize(): void {
   const choice = sizeSelect.value;
+  const W = canvas.width;
+  const H = canvas.height;
   let scale = Number(choice);
   if (choice === 'fit') {
     const room = (canvas.parentElement?.clientWidth ?? window.innerWidth) - 8;
     const free = window.innerHeight - (canvas.getBoundingClientRect().top + window.scrollY) - 16;
-    scale = Math.max(1, Math.min(Math.floor(room / SCREEN_WIDTH), Math.floor(free / (SCREEN_HEIGHT * PIXEL_ASPECT))));
+    scale = Math.max(1, Math.min(Math.floor(room / W), Math.floor(free / (H * PIXEL_ASPECT))));
   }
-  canvas.style.width = `${SCREEN_WIDTH * scale}px`;
-  canvas.style.height = `${SCREEN_HEIGHT * PIXEL_ASPECT * scale}px`;
+  canvas.style.width = `${W * scale}px`;
+  canvas.style.height = `${H * PIXEL_ASPECT * scale}px`;
+}
+/** The demo programs of issues 3–4 use an overscan screen (680 × 279); the viewers 640 × 261. */
+function setCanvas(w: number, h: number): void {
+  if (canvas.width === w && canvas.height === h) return;
+  canvas.width = w;
+  canvas.height = h;
+  applySize();
 }
 sizeSelect.value = localStorage.getItem('gv-size') ?? 'fit';
 sizeSelect.addEventListener('change', () => { localStorage.setItem('gv-size', sizeSelect.value); applySize(); });

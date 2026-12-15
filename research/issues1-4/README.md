@@ -1,6 +1,6 @@
 # Issues 1–4: research notes (not yet part of the viewer)
 
-Analysis of Grapevine issues 1–4, done on 2026-12-15 to plan a port. Nothing here is used by the site yet.
+Analysis of Grapevine issues 1–4, done on 2026-12-15 to plan the port (now built: `src/exe/demounpack.ts`, `src/app/moire.ts`, `src/app/plasma.ts`, SPEC section 19). Nothing here is used by the site itself.
 
 - `crunchers.md`: the two crunchers (Double Action v1.0 in issues 1–3; "DEFJAM" LZ + run-length in issue 4), with formats, pseudo-code and the stub addresses they come from.
 - `program.md`: the unpacked programs: two engines (plasma, issues 1–2; moiré, issues 3–4), text format, font, controls, intro and outro pictures, music, per-issue tables.

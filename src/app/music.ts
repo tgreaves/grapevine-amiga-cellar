@@ -21,7 +21,11 @@ interface Channel {
   loopRow: number; loopCount: number; offsetMem: number; outPeriod: number; outVolume: number;
 }
 
+/** Replayer variants (SPEC 19.5): issue 1's NoiseTracker-style player treats every Exx as the filter; 1–4 have no BPM tempo. */
+export interface PlayerOptions { noiseTracker?: boolean; speedOnly?: boolean; onFilter?: (on: boolean) => void }
+
 class ModPlayer {
+  opts: PlayerOptions = {};
   private samples: Sample[] = [];
   private order: number[] = [];
   private songLength = 0;
@@ -105,8 +109,10 @@ class ModPlayer {
       case 0xb: this.jumpPos = ch.param; this.breakRow = Math.max(0, this.breakRow); break;
       case 0xc: ch.volume = Math.min(64, ch.param); break;
       case 0xd: this.breakRow = x * 10 + y; if (this.jumpPos < 0) this.jumpPos = this.pos + 1; break;
-      case 0xf: if (ch.param === 0) break; if (ch.param < 32) this.speed = ch.param; else this.setTempo(ch.param); break;
+      case 0xf: if (ch.param === 0) break; if (ch.param < 32 || this.opts.speedOnly) this.speed = ch.param; else this.setTempo(ch.param); break;
       case 0xe:
+        if (this.opts.noiseTracker) { this.opts.onFilter?.((ch.param & 1) === 0); break; }
+        if (x === 0) { this.opts.onFilter?.(y === 0); break; }
         switch (x) {
           case 1: ch.period = Math.max(113, ch.period - y); break;
           case 2: ch.period = Math.min(856, ch.period + y); break;
@@ -133,6 +139,7 @@ class ModPlayer {
         case 7: ch.outVolume = Math.max(0, Math.min(64, ch.volume + ((SINE[ch.tremPos & 31]! * ch.tremDepth) >> 6) * (ch.tremPos & 32 ? -1 : 1))); ch.tremPos += ch.tremSpeed; break;
         case 0xa: this.volSlide(ch, x, y); break;
         case 0xe:
+          if (this.opts.noiseTracker) break;
           if (x === 9 && y && this.tick % y === 0) ch.pos = 0;
           if (x === 0xc && this.tick === y) ch.volume = 0;
           if (x === 0xd && this.tick === y && ch.note) { ch.period = ch.note; ch.pos = 0; }
@@ -211,7 +218,9 @@ class Music {
     const mod = issue.modules[n];
     if (!mod) return;
     this.ensure();
-    this.player = new ModPlayer(mod.load().bytes, this.ctx!.sampleRate);
+    const m = mod.load() as { bytes: Uint8Array; options?: PlayerOptions };
+    this.player = new ModPlayer(m.bytes, this.ctx!.sampleRate);
+    this.player.opts = { ...m.options, onFilter: (on) => this.setFilter(on) };
     this.playing = n;
     this.muted = false;
     void this.ctx!.resume();
@@ -239,10 +248,11 @@ class Music {
   /** The Amiga audio filter (issues 5–7, F): a ~3.3 kHz low-pass, off at start. */
   private lowpass: BiquadFilterNode | null = null;
   filterOn = false;
-  toggleFilter(): void {
+  toggleFilter(): void { this.setFilter(!this.filterOn); }
+  setFilter(on: boolean): void {
     this.ensure();
-    this.filterOn = !this.filterOn;
-    this.lowpass!.frequency.value = this.filterOn ? 3300 : 22000;
+    this.filterOn = on;
+    this.lowpass!.frequency.value = on ? 3300 : 22000;
   }
 
   /** Plays a module given as bytes (issues 5–7, whose modules aren't GrapevineStuff blobs). */

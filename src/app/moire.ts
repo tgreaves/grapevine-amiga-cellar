@@ -64,10 +64,10 @@ const BLACK = new Array<number>(32).fill(0);
 
 const u16 = (b: Uint8Array, o: number) => (b[o]! << 8) | b[o + 1]!;
 const u32 = (b: Uint8Array, o: number) => ((b[o]! << 24) | (b[o + 1]! << 16) | (b[o + 2]! << 8) | b[o + 3]!) >>> 0;
-const words = (b: Uint8Array, o: number, n: number) => Array.from({ length: n }, (_, i) => u16(b, o + 2 * i));
+export const words = (b: Uint8Array, o: number, n: number) => Array.from({ length: n }, (_, i) => u16(b, o + 2 * i));
 
 /** One step of the fade (0x37A6-style): component `c` (0 R, 1 G, 2 B) of every colour 1 toward the target. */
-function fadeStep(pal: number[], target: number[], c: number): void {
+export function fadeStep(pal: number[], target: number[], c: number): void {
   const sh = 8 - 4 * c;
   for (let i = 0; i < pal.length; i++) {
     const a = (pal[i]! >> sh) & 15;

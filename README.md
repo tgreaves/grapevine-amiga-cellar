@@ -17,7 +17,7 @@ Grapevine went through five distinct programs, and the site has an engine for ea
 
 | Issues | Years | Engine (source) | Disks | Articles stored as | Executable packing | SPEC |
 |---|---|---|---|---|---|---|
-| 1–2 | 1991 | Demo program, plasma (in progress) | 1 | one text inside the program | Double Action v1.0 | 19 |
+| 1–2 | 1991 | Demo program, plasma (`src/app/plasma.ts`) | 1 | one text inside the program | Double Action v1.0 | 19 |
 | 3–4 | 1991 | Demo program, moiré (`src/app/moire.ts`) | 1 | one text inside the program | Double Action v1.0 (3), DEFJAM (4) | 19 |
 | 5–7 | 1991 | Earliest viewer (`src/app/earlyviewer.ts`) | 1 | `GRAPEDATA*.BIN`: PowerPacked records | none (5), PowerPacker executable (6–7) | 18 |
 | 8–13 | 1992 | Older viewer (`src/app/oldviewer.ts`) | 1–3 (9 and 10: each disk boots on its own) | `GrapevineArticles`: `TXT!` / `GFX!` records | LZ cruncher | 17 |
@@ -68,10 +68,10 @@ npm run preview   # serve dist/ locally
 
 ## Controls
 
-The original controls work in every issue. Where an original key is missing or reserved on PC keyboards, an alternative is added: letter shortcuts for the function keys, H or F1 for Help, the number row as well as the keypad, and arrow keys and Esc in the demo issues. On touch screens a long press acts as the right mouse button, and in issues 3–4 the left and right halves of the screen act as the two mouse buttons. `DEVIATIONS.md` has the full list.
+The original controls work in every issue. Where an original key is missing or reserved on PC keyboards, an alternative is added: letter shortcuts for the function keys, H or F1 for Help, the number row as well as the keypad, and arrow keys and Esc in the demo issues. On touch screens a long press acts as the right mouse button, and in issues 1–4 the left and right halves of the screen act as the two mouse buttons. `DEVIATIONS.md` has the full list.
 
 ## Status
 
-Issues 3–21 are complete. Issues 1–2 (the plasma version of the demo program) are being built. The main known approximations are timings the originals took from CPU speed, such as the demo issues' intro holds and pattern changes; all are listed in `DEVIATIONS.md`.
+All 21 issues are complete. The main known approximations are timings the originals took from CPU speed, such as the demo issues' plasma drawing speed, intro holds and pattern changes; all are listed in `DEVIATIONS.md`.
 
 *Grapevine* was distributed through public-domain libraries; the disk images are served unmodified, distribution notices included.

@@ -9,6 +9,7 @@ import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../rende
 import { GLYPHS_GV14, GLYPHS_GV15, GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderPage, type GlyphLayout, type PageBitmap } from '../render/page.js';
 import { composeScreen, PAD_GV14, PAD_GV15, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
+import { PlasmaViewer, PLASMA_GV1, PLASMA_GV2, type PlasmaConfig } from './plasma.js';
 import { DEMO_HEIGHT, DEMO_WIDTH, MoireViewer, MOIRE_GV3, MOIRE_GV4, type MoireConfig } from './moire.js';
 import { EarlyViewer, EARLY_GV5, EARLY_GV6, EARLY_GV7, type EarlyConfig } from './earlyviewer.js';
 import { OldViewer, OLD_GV8, OLD_GV9A, OLD_GV9B, OLD_GV10A, OLD_GV10B, OLD_GV10C, OLD_GV11, OLD_GV12, OLD_GV13, type OldIssueConfig } from './oldviewer.js';
@@ -21,7 +22,9 @@ import { OldViewer, OLD_GV8, OLD_GV9A, OLD_GV9B, OLD_GV10A, OLD_GV10B, OLD_GV10C
  */
 /** `early`: issues 5–7 run on the earliest viewer (src/app/earlyviewer.ts, SPEC 18) and have no IssueProfile. */
 /** `demo`: issues 3–4 are self-booting demo programs (src/app/moire.ts, SPEC 19). */
-const ISSUES: Record<string, { profile?: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig; early?: EarlyConfig; demo?: MoireConfig; group?: string; disk?: number }> = {
+const ISSUES: Record<string, { profile?: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig; early?: EarlyConfig; demo?: MoireConfig; plasma?: PlasmaConfig; group?: string; disk?: number }> = {
+  '1': { files: ['adf/grapevine1-1.adf'], plasma: PLASMA_GV1 },
+  '2': { files: ['adf/grapevine2-1.adf'], plasma: PLASMA_GV2 },
   '3': { files: ['adf/grapevine3-1.adf'], demo: MOIRE_GV3 },
   '4': { files: ['adf/grapevine4-1.adf'], demo: MOIRE_GV4 },
   '5': { files: ['adf/grapevine5-1.adf'], early: EARLY_GV5 },
@@ -66,8 +69,8 @@ interface Loaded {
   old: OldViewer | null;
   /** The earliest viewer, for issues 5–7 (the GART fields and most of `issue` unused). */
   early?: EarlyViewer | null;
-  /** The demo programs of issues 3–4. */
-  demo?: MoireViewer | null;
+  /** The demo programs of issues 1–4. */
+  demo?: MoireViewer | PlasmaViewer | null;
   issue: Issue;
   assets: ViewerAssets;
   index: GartArticle;
@@ -139,10 +142,12 @@ async function fetchIssue(key: string): Promise<Uint8Array[]> {
 
 function open(key: string, disks: Uint8Array[]): void {
   const cfg = ISSUES[key]!;
-  setCanvas(cfg.demo ? DEMO_WIDTH : SCREEN_WIDTH, cfg.demo ? DEMO_HEIGHT : SCREEN_HEIGHT);
-  if (cfg.demo) {
-    const demo = new MoireViewer(disks, cfg.demo, { quit, notes: () => music.takeNotes() });
-    const issue = { screens: [], modules: [{ load: () => ({ bytes: demo.module }) }], notes: [] } as unknown as Issue;
+  const isDemo = !!(cfg.demo || cfg.plasma);
+  setCanvas(isDemo ? DEMO_WIDTH : SCREEN_WIDTH, isDemo ? DEMO_HEIGHT : SCREEN_HEIGHT);
+  if (isDemo) {
+    const demo = cfg.demo ? new MoireViewer(disks, cfg.demo, { quit, notes: () => music.takeNotes() }) : new PlasmaViewer(disks, cfg.plasma!, { quit });
+    const mod = demo instanceof PlasmaViewer ? demo.module : { bytes: demo.module, options: { speedOnly: true } };
+    const issue = { screens: [], modules: [{ load: () => mod }], notes: [] } as unknown as Issue;
     state.loaded = { key, old: null, demo, issue, assets: null as unknown as ViewerAssets, index: null as unknown as GartArticle, articles: [] };
     return started(key, cfg, issue);
   }

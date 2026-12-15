@@ -24,7 +24,7 @@
 | 0.10 | 2026-12-14 | `MISC` m1 and m2 meanings from the code (7.5); OQ-8 closed |
 | 0.11 | 2026-12-14 | Section 17: the older generation (issues 8–13): media, `TXT!`/`GFX!` records, the `gv13` page renderer, screen and interface, and the differences of the `gv8`–`gv12` viewers (17.6) |
 | 0.12 | 2026-12-15 | Section 18: the earliest viewer (issues 5–7) |
-| 0.13 | 2026-12-15 | Section 19: the demo programs (issues 1–4): crunchers, text, and the moiré engine of issues 3 and 4 |
+| 0.13 | 2026-12-15 | Section 19: the demo programs (issues 1–4): crunchers, text, the moiré engine of issues 3 and 4, the plasma engine of issues 1 and 2, music |
 
 ## 1. Scope
 
@@ -1079,7 +1079,7 @@ Every blob is a u32 length *L* followed by an *L*-byte PP20 stream.
 
 ## 19. The demo programs: issues 1–4
 
-Issues 1–4 (1991) are each one self-booting program, `N.exe` on a single disk, coded by "Monty Python": one long text shown page by page over an animated background, with intro and outro pictures and one module. They are not magazine viewers. The full analysis is in `research/issues1-4/` (`crunchers.md`, `program.md`); this section is the part the port relies on. Issues 3 and 4 are implemented; 1 and 2 are not yet.
+Issues 1–4 (1991) are each one self-booting program, `N.exe` on a single disk, coded by "Monty Python": one long text shown page by page over an animated background, with intro and outro pictures and one module. They are not magazine viewers. The full analysis is in `research/issues1-4/` (`crunchers.md`, `program.md`); this section is the part the port relies on. All four are implemented.
 
 ### 19.1 Crunchers
 
@@ -1109,3 +1109,24 @@ A text runs from a leading `xx` to a trailing `xx`; a page is the bytes between 
 - **Typing**: a page change clears the text at once and queues one entry per character; every 2nd frame entries t…t + 7 are blitted, entry t + k through mask frame 7 − k (dest = mask ? glyph : dest), so each glyph grows over 8 steps. The mask set rotates per page: 2, 1, 0, 3, …
 - **Controls**: mouse buttons sampled every frame; left = previous page, right = next (acted on only when typing has finished), both = quit (after typing: clear, outro).
 - **Intro**: picture A fades in (45 frames: 15 rounds of R, G and B steps), holds, fades out; picture B likewise; then the text. The holds stand in for the original's pattern computation time [E]. **Outro**: the outro picture fades in, holds 201 (issue 3) / 301 (issue 4) frames, fades to black and to white; the original then reboots.
+
+### 19.4 Issues 1 and 2: the plasma engine
+
+| | Issue 1 | Issue 2 |
+|---|---|---|
+| Text, font (16 × 16 × 1), stride, pitch | $5E886, $60B18, 120, 17 | $40230, $42C18, 126, 16 |
+| Sine table (512 words), coefficient sets (13) | $5E436, $5E38A + 12*n* (6 words, K = 16) | $3FDE0, $3FD1A + 14*n* (7 words, K = 7th) |
+| Palette pointers, first palette, text tints | $5E33C (6), $5E23C, $5E21C | $3FCC0 (9), $3FC20, $3FB40 |
+| Module | $295AC–$5E093, M.K., NoiseTracker-style replayer | $239D8–$3F955, M.K., ProTracker 1.x |
+
+- **Plasma**: v(x, y) = ((S[x·k0] + S[x·k1] + S[x·k2] + S[y·k3] + S[y·k4] + S[y·k5]) · K & $FFFF) >> 11 & 15 (indices & 511), plotted pixel by pixel into the displayed 4-plane bitmap, 352 × 278, so it builds visibly from the top over the previous one; a full plasma takes about 15 s [E]. After each: the palette index steps down (issue 1 from 0, wrapping to 5; issue 2 from 8: 7…0, 8), and every third plasma the coefficient set steps down (12 first, wrapping 0 → 12).
+- **Colours** (every 2 frames): COLOR*n* ← COLOR*n* + 1 for *n* = 1…14, COLOR15 ← the current palette's entry *i* (*i* = 15, 14, … 0, reset to 15 after each plasma), so the bands flow and a new palette flows in. Every 4 frames COLOR16–31 (the text plane) all take the next tint (from entry 14 down).
+- **Text**: plane 5, glyphs ORed in after clearing the hidden buffer (issue 1 clears only bitmap bytes 2–41 of each row, so stray pixels can collect at x 336–343).
+- **Slide**: the text plane's row 0 appears at line *d* (one line lower for *d* ≥ 255). A page change renders the new page into the hidden buffer, then *d* runs 35, 45, … 305 (the old page slides down and off), the buffers swap, and *d* runs back 305 … 35 (the new page slides up): 57 frames. The first page after the intro slides in the same way.
+- **Controls**: as 19.3; a page change waits for the slide to finish; both buttons quit at once.
+- **Intro** (fades are 45 frames, waits *n* + 1 frames): issue 1: fade to white, picture 1 ($66A58, 352 × 279 × 5) fades in, 302 frames, white; picture 2 (the LSD fist, $61298, 208 × 216 × 4 at 64, 31) in seven tints, each fading in, holding and fading out; then grey, white, black, text. Issue 2: white; "LSD Presents" ($59A40, 352 × 277 × 4) for 202 frames; white; the two halves of "Grapevine II" ($50300, $54EA0, 256 × 121 × 5 at 48, 13 and 48, 134) for 302 frames; white; the first plasma palette; text.
+- **Outro**: wait 77 frames, slide the page out, let the colours cycle to black for 82 frames; issue 1 then fades to white and shows the fist in grey for 152 frames; issue 2 shows "Issue 3 released end of July" ($433F8, 320 × 265 × 5 at 16, 0) for 302 frames, then white and black.
+
+### 19.5 Music
+
+All four replayers run at 50 Hz from the copper interrupt with no BPM tempo: Fxx sets the speed for any value. Issue 1's replayer treats every Exx command as the audio filter (bit 0), so the module's E9x retriggers toggle the filter instead. Issues 3 and 4 use the header-stripped format of 18.2.

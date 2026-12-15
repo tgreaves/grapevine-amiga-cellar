@@ -10,6 +10,7 @@ import { GLYPHS_GV14, GLYPHS_GV15, GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderP
 import { composeScreen, PAD_GV14, PAD_GV15, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
 import { initFrame, issueOpened, startHint } from './frame.js';
+import '../fonts/fonts.css';
 import { PlasmaViewer, PLASMA_GV1, PLASMA_GV2, type PlasmaConfig } from './plasma.js';
 import { DEMO_HEIGHT, DEMO_WIDTH, MoireViewer, MOIRE_GV3, MOIRE_GV4, type MoireConfig } from './moire.js';
 import { EarlyViewer, EARLY_GV5, EARLY_GV6, EARLY_GV7, type EarlyConfig } from './earlyviewer.js';

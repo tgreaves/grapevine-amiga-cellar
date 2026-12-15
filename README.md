@@ -46,6 +46,7 @@ Within each generation the viewer also changes from issue to issue: font and tab
 | `src/exe/` | Executable unpacking (LZ and Huffman/LZ crunchers, PowerPacker executables, Double Action, DEFJAM) and locating each viewer's assets |
 | `src/render/` | Page renderers and screen compositors per generation: `page.ts`, `screen.ts`, `requester.ts` (14–21); `oldpage.ts`, `oldscreen.ts` (8–13); `earlypage.ts` (5–7) |
 | `src/app/` | The site: `main.ts` (shell, issue selector, sizing, intro, input, and the 14–21 viewer), the other engines, and `music.ts` (a ProTracker player) |
+| `src/fonts/` | The Topaz fonts for the frame (amigafonts by dMG/t!s^dS!, GPL with font exception; see the README there) |
 | `test/` | Vitest suites run against the real disk images; `test/app/` covers the engines |
 | `adf/` | The original disk images, issues 1–21 |
 | `tools/` | Prototype Python extractors (reference only) |
@@ -66,7 +67,7 @@ npm run preview   # serve dist/ locally
 
 `?issue=N` opens an issue directly (the address updates as you switch, and the last issue read is remembered); issues 9 and 10 also take `&disk=2` (and `&disk=3`). You can also drop your own Grapevine ADFs onto the page.
 
-The frame around the screen (`index.html`, `src/app/frame.ts`) has an issue rail grouped by era, an issue line with date, disks and viewer generation, the controls of the current viewer, About, mute and full screen, and two styles: Workbench 1.3 (blue and orange) and Workbench 2 (grey).
+The frame around the screen (`index.html`, `src/app/frame.ts`) has an issue rail grouped by era, an issue line with date, disks and viewer generation, the controls of the current viewer, About, mute and full screen, and two styles: Workbench 1.3 (blue and orange, Kickstart 1.3 Topaz) and Workbench 2 (grey, Kickstart 2 Topaz).
 
 ## Controls
 

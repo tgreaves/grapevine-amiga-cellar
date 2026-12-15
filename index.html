@@ -11,23 +11,24 @@
       --bg: #0055aa; --fg: #ffffff; --win: #0055aa; --win-fg: #ffffff; --light: #ffffff; --dark: #000000;
       --title-bg: #0055aa; --title-fg: #ffffff; --title-stripe: #ffffff; --hi: #ff8800; --hi-fg: #000000;
       --btn: #0055aa; --btn-fg: #ffffff; --muted: #ffffffcc; --status: #ff8800; --link: #ff8800;
-      --font: "Topaz", "Topaz New", "Amiga Topaz", ui-monospace, "Courier New", monospace;
+      --font: "Topaz A500", ui-monospace, "Courier New", monospace;
     }
     :root[data-theme="wb2"] {
       --bg: #959595; --fg: #000000; --win: #aaaaaa; --win-fg: #000000; --light: #ffffff; --dark: #000000;
       --title-bg: #6688bb; --title-fg: #ffffff; --title-stripe: #6688bb; --hi: #6688bb; --hi-fg: #ffffff;
       --btn: #aaaaaa; --btn-fg: #000000; --muted: #333333; --status: #8b0000; --link: #002a80;
-      --font: system-ui, "Helvetica Neue", Arial, sans-serif;
+      --font: "Topaz A1200", ui-monospace, "Courier New", monospace;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.45 var(--font); }
+    /* Topaz is an 8 × 16 pixel font: all frame text at 16 px keeps it crisp. */
+    html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/20px var(--font); -webkit-font-smoothing: none; font-smooth: never; }
     a { color: var(--link); }
     button, select { font: inherit; color: var(--btn-fg); background: var(--btn); border: 2px solid; border-color: var(--light) var(--dark) var(--dark) var(--light); padding: 3px 9px; cursor: pointer; }
     button:active, button[aria-pressed="true"] { border-color: var(--dark) var(--light) var(--light) var(--dark); background: var(--hi); color: var(--hi-fg); }
     button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px dotted var(--hi); outline-offset: 1px; }
 
     header { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 10px; background: var(--win); color: var(--win-fg); border-bottom: 2px solid var(--dark); }
-    header h1 { margin: 0 auto 0 0; font-size: 15px; font-weight: 700; letter-spacing: 0.03em; white-space: nowrap; }
+    header h1 { margin: 0 auto 0 0; font-size: 16px; font-weight: normal; white-space: nowrap; }
     header .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     header label { display: flex; gap: 4px; align-items: center; }
     #github { color: var(--win-fg); }
@@ -35,15 +36,15 @@
 
     .layout { display: flex; align-items: flex-start; gap: 10px; padding: 10px; }
     .window { background: var(--win); color: var(--win-fg); border: 2px solid; border-color: var(--light) var(--dark) var(--dark) var(--light); }
-    .window > .title { display: flex; align-items: center; gap: 8px; padding: 2px 6px; background: var(--title-bg); color: var(--title-fg); font-weight: 700; white-space: nowrap; overflow: hidden; }
+    .window > .title { display: flex; align-items: center; gap: 8px; padding: 2px 6px; background: var(--title-bg); color: var(--title-fg); white-space: nowrap; overflow: hidden; }
     :root[data-theme="wb13"] .window > .title::after { content: ""; flex: 1; height: 8px; background: repeating-linear-gradient(to bottom, var(--title-stripe) 0 1px, transparent 1px 3px); }
     .window > .body { padding: 8px; }
 
-    #rail { flex: 0 0 210px; position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
-    #rail h2 { margin: 8px 0 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+    #rail { flex: 0 0 250px; position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
+    #rail h2 { margin: 8px 0 4px; font-size: 16px; font-weight: normal; color: var(--muted); }
     #rail h2:first-child { margin-top: 0; }
     #rail .issue { display: flex; width: 100%; justify-content: space-between; gap: 8px; text-align: left; margin: 2px 0; }
-    #rail .issue .date { opacity: 0.8; font-size: 11px; }
+    #rail .issue .date { opacity: 0.8; }
     #disks { display: flex; gap: 4px; align-items: center; margin: 2px 0 6px 14px; }
     #disks[hidden] { display: none; }
 
@@ -52,19 +53,19 @@
     #screen-wrap { position: relative; background: #000; line-height: 0; }
     #screen-wrap:fullscreen { display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
     #screen { image-rendering: pixelated; image-rendering: crisp-edges; cursor: default; touch-action: none; display: block; }
-    #start { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0 auto; width: max-content; max-width: 90%; padding: 6px 12px; line-height: 1.3; background: #000c; color: #fff; border: 1px solid #fff8; pointer-events: none; font: 13px var(--font); }
+    #start { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0 auto; width: max-content; max-width: 90%; padding: 6px 12px; line-height: 1.3; background: #000c; color: #fff; border: 1px solid #fff8; pointer-events: none; font: 16px/20px var(--font); }
     #start[hidden] { display: none; }
-    #info { font-weight: 700; text-align: center; }
+    #info { text-align: center; }
     #status { color: var(--status); min-height: 1.2em; text-align: center; }
     #keys { max-width: 900px; margin: 0; text-align: center; color: var(--muted); }
-    #keypad { display: grid; grid-template-columns: repeat(6, 3.4em); gap: 4px; justify-content: center; }
+    #keypad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 26em; }
     #keypad[hidden] { display: none; }
-    #keypad button { padding: 8px 0; font-size: 12px; overflow: hidden; }
+    #keypad button { padding: 8px 0; overflow: hidden; white-space: nowrap; min-width: 0; }
 
     dialog { max-width: 640px; padding: 0; background: transparent; border: none; }
     dialog::backdrop { background: #0008; }
     dialog .body { padding: 12px 16px; }
-    dialog h3 { margin: 12px 0 4px; font-size: 13px; }
+    dialog h3 { margin: 14px 0 4px; font-size: 16px; font-weight: normal; text-decoration: underline; }
     dialog p, dialog ul { margin: 4px 0 8px; }
     dialog .close { float: right; margin: 0 0 6px 10px; }
 
@@ -172,7 +173,7 @@
         <h3>Your own disks</h3>
         <p>If you have Grapevine ADF files, drop them anywhere on this page to read them.</p>
         <h3>Credits</h3>
-        <p><em>Grapevine</em> by LSD and its many contributors; the disks are shown with their original credits and distribution notices. This recreation: <a href="https://github.com/tgreaves/grapevine-amiga-cellar">grapevine-amiga-cellar</a>.</p>
+        <p><em>Grapevine</em> by LSD and its many contributors; the disks are shown with their original credits and distribution notices. This recreation: <a href="https://github.com/tgreaves/grapevine-amiga-cellar">grapevine-amiga-cellar</a>. Topaz font recreations by dMG/t!s^dS! (<a href="https://github.com/rewtnull/amigafonts">amigafonts</a>, GPL with font exception); Topaz is © Amiga Inc.</p>
       </div>
     </div>
   </dialog>

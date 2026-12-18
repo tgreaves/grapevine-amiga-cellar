@@ -1,7 +1,7 @@
 {
   "name": "grapevine-amiga-cellar",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.1.0",
   "type": "module",
   "description": "Browser recreation of the Grapevine Amiga diskmag",
   "license": "MIT",

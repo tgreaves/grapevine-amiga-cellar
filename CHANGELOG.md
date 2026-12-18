@@ -1,4 +1,4 @@
-# 1.0.1 (2026-12-18)
+# 1.1.0 (2026-12-18)
 
 * New: Search across all articles in issues 5–21, opening each result at its page with the match highlighted.
 

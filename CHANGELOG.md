@@ -13,10 +13,10 @@
 	  (`?issue=N&article=n&page=p`).
 	* New: The About dialog explains the search.
 * Viewers:
-	* New: A result's first match is highlighted in the way that issue's own
-	  viewer would show it: in its own search colour, flashing, in issues
-	  14–21; flashing in issues 8–13; in red in issues 5–7 (another ink
-	  where the text is already red).
+	* New: The searched word is highlighted on the page in the way that
+	  issue's own viewer would show it: in its own search colour, flashing,
+	  in issues 14–21; flashing in issues 8–13; in red in issues 5–7
+	  (another ink where the text is already red).
 * Build:
 	* New: `npm run build` prepares the search text from the same disk images
 	  the viewers read, one file per issue under `dist/search/`, which the

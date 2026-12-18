@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | SPEC.md, grapevine-amiga-cellar project |
-| **Version** | 0.13 (draft) |
+| **Version** | 0.14 (draft) |
 | **Date** | 2026-12-14 |
 | **Subject** | *Grapevine* (LSD, Commodore Amiga) issues 20 (released 10 October 1994) and 21 (released 22 April 1995), 2 disks each |
 | **Evidence base** | Both issues complete. Issue 20: `adf/grapevine20-1.adf`, SHA-256 `ca4fd3d1ad86bfee9866fb84075793114a94cc8397a800b8d74cc56f4b5fbe85`; `adf/grapevine20-2.adf`, SHA-256 `2d27f85df28e3f162248bd7642bea572c3e54acd26e8f01f50f658ce03f70032`. Issue 21, disk 1: `adf/grapevine21-1.adf`, SHA-256 `8be0177bca2259a7951c41df4b6e5894a7b97e3f81261ac7baf9c02c7a3d5c83`. Disk 2: `adf/grapevine21-2.adf`, SHA-256 `bcea6d390b5c0f7c16cd956ed7af7c581e3ef9e97cc493d83722a98ccbf72d11` |
@@ -25,6 +25,7 @@
 | 0.11 | 2026-12-14 | Section 17: the older generation (issues 8–13): media, `TXT!`/`GFX!` records, the `gv13` page renderer, screen and interface, and the differences of the `gv8`–`gv12` viewers (17.6) |
 | 0.12 | 2026-12-15 | Section 18: the earliest viewer (issues 5–7) |
 | 0.13 | 2026-12-15 | Section 19: the demo programs (issues 1–4): crunchers, text, the moiré engine of issues 3 and 4, the plasma engine of issues 1 and 2, music |
+| 0.14 | 2026-12-18 | Section 20: search across issues 5–21 (corpus, normalising, matching, opening results) |
 
 ## 1. Scope
 
@@ -1130,3 +1131,13 @@ A text runs from a leading `xx` to a trailing `xx`; a page is the bytes between 
 ### 19.5 Music
 
 All four replayers run at 50 Hz from the copper interrupt with no BPM tempo: Fxx sets the speed for any value. Issue 1's replayer treats every Exx command as the audio filter (bit 0), so the module's E9x retriggers toggle the filter instead. Issues 3 and 4 use the header-stripped format of 18.2.
+
+## 20. Search across issues (recreation feature)
+
+Not part of any original viewer: the frame's search covers every article of issues 5–21 at once (issues 1–4 have no articles). It is recorded here because its rules must match the viewers'.
+
+- **Corpus**: built with the site (`src/search/build.ts`, run by `vite.config.ts`) from the same disk images and decoders the viewers use, one `search/<key>.json` per issue or separately booted disk, plus `search/index.json`. Each article has its number as its viewer counts it (the flat index in 14–21, `bases` + local index in 8–13, the table index 1…max in 5–7, without the index page or the private area), its title, its text normalised, and the start of each displayed page in that text (−1 for a picture page). Pages follow each viewer's own rules: `gartPages` (44-line pages, pictures inserted by PINF key, page 0 hidden by MISC m1) for 14–21, every second column start of 17.3 for 8–13, 44 line feeds for 5–7.
+- **Normalising**: the generation's codes are removed (14–21: `{` + `1–7 9 A O P B b C–N j 0` or a selector ≥ $80; 8–13: `1–9 A–I b 0`; 5–7: `1–7`); `{{` is a brace; any other selector is kept as a character. Line ends become spaces, a word hyphenated across a line end is rejoined, runs of spaces collapse, and bytes ≥ $80 are read as Latin-1.
+- **Matching**: case- and accent-insensitive; every word must occur in the title or the text, and a quoted phrase must occur as written. Results are grouped by issue in date order, ranked within an issue by title match and number of occurrences, at most 1,000.
+- **Opening a result** goes straight to the article and page, past the intro, and shows the first word: 14–21 with their own search highlight (capitals in flashing colour 7), 8–13 between `{7` flash toggles, 5–7 in ink 2 (ink 3 on red text) and then the ink it interrupted.
+- **Addresses**: `?q=` reopens a search; `?issue=N&article=n&page=p` (p counted from 1) opens a page directly.

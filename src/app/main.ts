@@ -3,53 +3,21 @@
  * each issue's own data (SPEC 12, 13.6). Deviations are logged in
  * DEVIATIONS.md.
  */
-import { GRAPEVINE_8, GRAPEVINE_9A, GRAPEVINE_9B, GRAPEVINE_10A, GRAPEVINE_10B, GRAPEVINE_10C, GRAPEVINE_11, GRAPEVINE_12, GRAPEVINE_13, GRAPEVINE_14, GRAPEVINE_15, GRAPEVINE_16, GRAPEVINE_17, GRAPEVINE_18, GRAPEVINE_19, GRAPEVINE_20, GRAPEVINE_21, loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle, type IssueProfile } from '../core/index.js';
+import { loadIssue, parseGart, type GartArticle, type Issue, type IssueArticle } from '../core/index.js';
 import { viewerAssets, type RequesterName, type ViewerAssets } from '../exe/viewer.js';
 import { REQUESTER_PALETTE, renderRequester, type RequesterView } from '../render/requester.js';
-import { GLYPHS_GV14, GLYPHS_GV15, GLYPHS_GV16, GLYPHS_GV21, pageStarts, renderPage, type GlyphLayout, type PageBitmap } from '../render/page.js';
-import { composeScreen, PAD_GV14, PAD_GV15, PAD_GV19, PAD_GV21, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PadLayout, type PicturePage } from '../render/screen.js';
+import { GLYPHS_GV21, gartPages, renderPage, type PageBitmap } from '../render/page.js';
+import { composeScreen, SCREEN_FIRST_LINE, SCREEN_HEIGHT, SCREEN_WIDTH, stepColour, type PicturePage } from '../render/screen.js';
 import { music } from './music.js';
 import { initFrame, issueOpened, startHint } from './frame.js';
+import { initSearch } from './search.js';
 import '../fonts/fonts.css';
-import { PlasmaViewer, PLASMA_GV1, PLASMA_GV2, type PlasmaConfig } from './plasma.js';
-import { DEMO_HEIGHT, DEMO_WIDTH, MoireViewer, MOIRE_GV3, MOIRE_GV4, type MoireConfig } from './moire.js';
-import { EarlyViewer, EARLY_GV5, EARLY_GV6, EARLY_GV7, type EarlyConfig } from './earlyviewer.js';
-import { OldViewer, OLD_GV8, OLD_GV9A, OLD_GV9B, OLD_GV10A, OLD_GV10B, OLD_GV10C, OLD_GV11, OLD_GV12, OLD_GV13, type OldIssueConfig } from './oldviewer.js';
+import { PlasmaViewer } from './plasma.js';
+import { DEMO_HEIGHT, DEMO_WIDTH, MoireViewer } from './moire.js';
+import { EarlyViewer } from './earlyviewer.js';
+import { OldViewer } from './oldviewer.js';
+import { ISSUES } from './issues.js';
 
-/** `old`: issues 8–13 run on the older viewer (src/app/oldviewer.ts, SPEC 17.4); `pad`/`glyphs` are for the GART viewer. */
-/**
- * `group`/`disk`: issues 9 and 10 boot each disk on its own (own viewer and
- * index), so each disk is an entry; the issue button opens disk 1 and a disk
- * selector switches between them (DEVIATIONS D-12).
- */
-/** `early`: issues 5–7 run on the earliest viewer (src/app/earlyviewer.ts, SPEC 18) and have no IssueProfile. */
-/** `demo`: issues 3–4 are self-booting demo programs (src/app/moire.ts, SPEC 19). */
-const ISSUES: Record<string, { profile?: IssueProfile; files: string[]; pad?: PadLayout; glyphs?: GlyphLayout; old?: OldIssueConfig; early?: EarlyConfig; demo?: MoireConfig; plasma?: PlasmaConfig; group?: string; disk?: number }> = {
-  '1': { files: ['adf/grapevine1-1.adf'], plasma: PLASMA_GV1 },
-  '2': { files: ['adf/grapevine2-1.adf'], plasma: PLASMA_GV2 },
-  '3': { files: ['adf/grapevine3-1.adf'], demo: MOIRE_GV3 },
-  '4': { files: ['adf/grapevine4-1.adf'], demo: MOIRE_GV4 },
-  '5': { files: ['adf/grapevine5-1.adf'], early: EARLY_GV5 },
-  '6': { files: ['adf/grapevine6-1.adf'], early: EARLY_GV6 },
-  '7': { files: ['adf/grapevine7-1.adf'], early: EARLY_GV7 },
-  '8': { profile: GRAPEVINE_8, files: ['adf/grapevine8-1.adf'], old: OLD_GV8 },
-  '9a': { profile: GRAPEVINE_9A, files: ['adf/grapevine9-1.adf'], old: OLD_GV9A, group: '9', disk: 1 },
-  '9b': { profile: GRAPEVINE_9B, files: ['adf/grapevine9-2.adf'], old: OLD_GV9B, group: '9', disk: 2 },
-  '10a': { profile: GRAPEVINE_10A, files: ['adf/grapevine10-1.adf'], old: OLD_GV10A, group: '10', disk: 1 },
-  '10b': { profile: GRAPEVINE_10B, files: ['adf/grapevine10-2.adf'], old: OLD_GV10B, group: '10', disk: 2 },
-  '10c': { profile: GRAPEVINE_10C, files: ['adf/grapevine10-3.adf'], old: OLD_GV10C, group: '10', disk: 3 },
-  '11': { profile: GRAPEVINE_11, files: ['adf/grapevine11-1.adf', 'adf/grapevine11-2.adf'], old: OLD_GV11 },
-  '12': { profile: GRAPEVINE_12, files: ['adf/grapevine12-1.adf', 'adf/grapevine12-2.adf', 'adf/grapevine12-3.adf'], old: OLD_GV12 },
-  '13': { profile: GRAPEVINE_13, files: ['adf/grapevine13-1.adf', 'adf/grapevine13-2.adf', 'adf/grapevine13-3.adf'], old: OLD_GV13 },
-  '14': { profile: GRAPEVINE_14, files: ['adf/grapevine14-1.adf', 'adf/grapevine14-2.adf', 'adf/grapevine14-3.adf'], pad: PAD_GV14, glyphs: GLYPHS_GV14 },
-  '15': { profile: GRAPEVINE_15, files: ['adf/grapevine15-1.adf', 'adf/grapevine15-2.adf', 'adf/grapevine15-3.adf'], pad: PAD_GV15, glyphs: GLYPHS_GV15 },
-  '16': { profile: GRAPEVINE_16, files: ['adf/grapevine16-1.adf', 'adf/grapevine16-2.adf', 'adf/grapevine16-3.adf'], pad: PAD_GV19, glyphs: GLYPHS_GV16 },
-  '17': { profile: GRAPEVINE_17, files: ['adf/grapevine17-1.adf', 'adf/grapevine17-2.adf', 'adf/grapevine17-3.adf'], pad: PAD_GV19 },
-  '18': { profile: GRAPEVINE_18, files: ['adf/grapevine18-1.adf', 'adf/grapevine18-2.adf', 'adf/grapevine18-3.adf'], pad: PAD_GV19 },
-  '19': { profile: GRAPEVINE_19, files: ['adf/grapevine19-1.adf', 'adf/grapevine19-2.adf', 'adf/grapevine19-3.adf'], pad: PAD_GV19 },
-  '20': { profile: GRAPEVINE_20, files: ['adf/grapevine20-1.adf', 'adf/grapevine20-2.adf'], pad: PAD_GV21 },
-  '21': { profile: GRAPEVINE_21, files: ['adf/grapevine21-1.adf', 'adf/grapevine21-2.adf'], pad: PAD_GV21 },
-};
 const FLASH_MS = 41 * 20; // 41 PAL frames per flash state (SPEC 7.4)
 const LONG_PRESS_MS = 500;
 const SAVE_BANNER = [
@@ -201,6 +169,8 @@ function started(key: string, cfg: (typeof ISSUES)[string], issue: Issue): void 
   // Shareable address and the last issue read.
   const url = new URL(location.href);
   url.searchParams.set('issue', group);
+  url.searchParams.delete('article');
+  url.searchParams.delete('page');
   if (cfg.disk) url.searchParams.set('disk', String(cfg.disk)); else url.searchParams.delete('disk');
   history.replaceState(null, '', url);
   localStorage.setItem('gv-issue', key);
@@ -278,17 +248,12 @@ let pagesCache: { art: GartArticle; key: string; pages: Page[] } | null = null;
 function pagesOf(art: GartArticle): Page[] {
   const key = state.search?.term ?? '';
   if (pagesCache?.art === art && pagesCache.key === key) return pagesCache.pages;
-  const cols: (Page | null)[] = [];
-  for (const start of pageStarts(articleText(art))) cols.push({ start }, null);
   const pics = art.pictures ?? [];
-  let k = 0;
-  for (let col = 0; col < cols.length && k < pics.length; col++) {
-    if (pics[k]!.key !== col) continue;
-    const p = pics[k++]!.picture;
-    cols.splice(col + 2, 0, { picture: { bytesPerRow: p.width / 8, height: p.height, depth: p.depth, planes: p.planes, palette: p.palette } }, null);
-  }
-  let pages = cols.filter((_, i) => i % 2 === 0) as Page[];
-  if (art.misc.m1 !== 0 && pages.length > 1) pages = pages.slice(1);
+  const pages: Page[] = gartPages(articleText(art), pics.map((p) => p.key), art.misc.m1).map((pg) => {
+    if ('start' in pg) return pg;
+    const p = pics[pg.picture]!.picture;
+    return { picture: { bytesPerRow: p.width / 8, height: p.height, depth: p.depth, planes: p.planes, palette: p.palette } };
+  });
   pagesCache = { art, key, pages };
   return pages;
 }
@@ -754,6 +719,9 @@ function reqClick(m: { x: number; y: number }): void {
 
 function onKey(e: KeyboardEvent): void {
   if (!state.loaded) return;
+  // Typing in the search box or a menu is not for the magazine.
+  if (e.target instanceof Element && e.target.closest('input, textarea, select, dialog')) return;
+  if (!music.unlocked) music.unlock(state.loaded.issue); // the first key starts the music even when the intro was skipped
   if (state.mode === 'intro') { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advanceIntro(); } return; } // 0x1278: Return or left click
   if (state.loaded.demo) return state.loaded.demo.key(e);
   if (state.loaded.early) return state.loaded.early.key(e);
@@ -837,6 +805,7 @@ let longPressed = false;
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   canvas.focus();
+  if (state.loaded && state.mode === 'viewer' && !music.unlocked) music.unlock(state.loaded.issue);
   if (e.pointerType === 'touch') {
     longPressed = false;
     pressTimer = window.setTimeout(() => { longPressed = true; click(toMouse(e), true); }, LONG_PRESS_MS);
@@ -973,9 +942,46 @@ function fromLatin1(s: string): Uint8Array {
   return b;
 }
 
+/**
+ * Opens a search result (SPEC 20): its issue (or disk), straight past the intro
+ * to the article and page, with the match highlighted in that viewer's way.
+ */
+async function openResult(hit: { key: string; n: number; page: number; term: string }): Promise<void> {
+  if (state.loaded?.key !== hit.key) await openIssue(hit.key);
+  const L = state.loaded;
+  if (!L || L.key !== hit.key) return;
+  music.unlock(L.issue); // a click on a result counts as the first gesture
+  startHint(false);
+  state.mode = 'viewer';
+  if (L.early) L.early.openAt(hit.n, hit.page, hit.term);
+  else if (L.old) L.old.openAt(hit.n, hit.page, hit.term);
+  else {
+    state.req = null;
+    state.search = { term: hit.term, article: hit.n, all: false };
+    pagesCache = null;
+    pageCache = null;
+    show(hit.n, hit.page);
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('article', String(hit.n));
+  url.searchParams.set('page', String(hit.page + 1));
+  history.replaceState(null, '', url);
+  canvas.focus();
+  draw();
+}
+
 const params = new URLSearchParams(location.search);
 const lastRead = localStorage.getItem('gv-issue') ?? '';
-void openIssue(issueKey(params.get('issue') ?? '', Number(params.get('disk') ?? 1)) ?? (lastRead in ISSUES ? lastRead : '21'));
+const search = initSearch((hit) => void openResult(hit));
+{
+  const first = issueKey(params.get('issue') ?? '', Number(params.get('disk') ?? 1)) ?? (lastRead in ISSUES ? lastRead : '21');
+  const article = params.get('article');
+  const q = params.get('q') ?? '';
+  if (q) search.run(q);
+  if (article !== null && /^\d+$/.test(article)) {
+    void openResult({ key: first, n: Number(article), page: Math.max(0, Number(params.get('page') ?? 1) - 1), term: q.replace(/"/g, '').trim().split(/\s+/)[0] ?? '' });
+  } else void openIssue(first);
+}
 
 /** On-screen keypad keys (issues 5–7 on touch screens) go through the normal key handling. */
 function sendKey(key: string): void {

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { cpSync } from 'node:fs';
+import { writeCorpus } from './src/search/build.js';
 
 // Run tests from inside the project directory only: `npx vitest run`.
 // Never pass --root outside this project (server memory safety).
@@ -13,6 +14,15 @@ export default defineConfig({
       apply: 'build',
       closeBundle() {
         cpSync('adf', 'dist/adf', { recursive: true });
+      },
+    },
+    {
+      // The search corpus, made from the disk images with the site's own decoders (SPEC 20).
+      name: 'search-corpus',
+      apply: 'build',
+      closeBundle() {
+        const index = writeCorpus('.', 'dist');
+        this.info?.(`search corpus: ${index.length} files, ${index.reduce((n, e) => n + e.articles, 0)} articles`);
       },
     },
   ],

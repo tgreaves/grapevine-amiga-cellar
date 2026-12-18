@@ -22,8 +22,7 @@
   },
   "include": [
     "src/core/**/*.ts",
-    "test/**/*.ts",
-    "vite.config.ts"
+    "test/**/*.ts"
   ],
   "exclude": [
     "test/app/**"

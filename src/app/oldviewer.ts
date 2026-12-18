@@ -11,6 +11,7 @@ import { boxText, drawOldBox, highlightOldLine, oldPaginate, oldPalette, renderO
 import { composeOldScreen, OLD_PAD_GV8, OLD_PAD_GV9, OLD_PAD_GV10, OLD_PAD_GV11, OLD_PAD_GV12, OLD_PAD_GV13, type OldPadLayout } from '../render/oldscreen.js';
 import type { PicturePage } from '../render/screen.js';
 import { music } from './music.js';
+import { markTerm } from '../search/highlight.js';
 
 export interface OldIssueConfig {
   glyphs: OldGlyphLayout;
@@ -167,7 +168,23 @@ export class OldViewer {
   private text(): Uint8Array | null {
     if (this.current < 0) return this.indexText();
     const a = this.article();
-    return a && a.variant === 'txt' ? a.text : null;
+    if (!a || a.variant !== 'txt') return null;
+    const m = this.mark;
+    if (!m || m.n !== this.current || this.secretOpen) return a.text;
+    // A search match flashes ({7 on, {7 off), like the later viewers' search (SPEC 20).
+    if (m.text?.source !== a.text) m.text = { source: a.text, marked: markTerm(a.text, m.term, () => ['{7', '{7']) };
+    return m.text.marked;
+  }
+
+  /** A search result (SPEC 20): article n at display page `page`, with `term` flashing. */
+  private mark: { n: number; term: string; text?: { source: Uint8Array; marked: Uint8Array } } | null = null;
+  openAt(n: number, page: number, term: string): void {
+    this.box = null;
+    this.mark = { n, term };
+    this.cache.clear();
+    this.load(n);
+    this.page = Math.max(0, Math.min(page, this.pageCount() - 1));
+    this.hooks.redraw();
   }
 
   private pagination(t: Uint8Array): { starts: number[]; pages: number } {
@@ -192,7 +209,7 @@ export class OldViewer {
   private bitmap(): OldPageBitmap | undefined {
     const t = this.text();
     if (!t) return undefined;
-    const key = `${this.current}/${this.secretOpen}/${this.page}`;
+    const key = `${this.current}/${this.secretOpen}/${this.page}/${this.mark?.n === this.current ? this.mark.term : ''}`;
     let bm = this.cache.get(key);
     if (!bm) {
       bm = renderOldPage(this.assets.h2, this.g, t, this.pagination(t).starts, this.page);

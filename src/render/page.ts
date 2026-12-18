@@ -112,6 +112,24 @@ interface ClipRecord {
 }
 
 /** Byte offsets of each page start: one page = 44 lines (SPEC 9.2). */
+/**
+ * The display pages of a GART article (0x56F0–0x578A): one per 44 text lines,
+ * with picture k inserted after the page holding the column its PINF key
+ * names (two column pointers per page); a non-zero MISC m1 hides page 0.
+ */
+export function gartPages(text: Uint8Array, pictureKeys: number[], m1: number): ({ start: number } | { picture: number })[] {
+  type P = { start: number } | { picture: number };
+  const cols: (P | null)[] = [];
+  for (const start of pageStarts(text)) cols.push({ start }, null);
+  let k = 0;
+  for (let col = 0; col < cols.length && k < pictureKeys.length; col++) {
+    if (pictureKeys[k] !== col) continue;
+    cols.splice(col + 2, 0, { picture: k++ }, null);
+  }
+  const pages = cols.filter((_, i) => i % 2 === 0) as P[];
+  return m1 !== 0 && pages.length > 1 ? pages.slice(1) : pages;
+}
+
 export function pageStarts(text: Uint8Array): number[] {
   const starts = [0];
   let lines = 0;

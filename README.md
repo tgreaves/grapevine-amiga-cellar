@@ -47,11 +47,13 @@ Within each generation the viewer also changes from issue to issue: font and tab
 | `src/render/` | Page renderers and screen compositors per generation: `page.ts`, `screen.ts`, `requester.ts` (14–21); `oldpage.ts`, `oldscreen.ts` (8–13); `earlypage.ts` (5–7) |
 | `src/app/` | The site: `main.ts` (shell, issue selector, sizing, intro, input, and the 14–21 viewer), the other engines, and `music.ts` (a ProTracker player) |
 | `src/fonts/` | The Topaz fonts for the frame (amigafonts by dMG/t!s^dS!, GPL with font exception; see the README there) |
+| `src/search/` | Search across issues 5–21: the corpus built from the disks at build time, text normalising, the search worker and result highlighting (SPEC section 20) |
 | `test/` | Vitest suites run against the real disk images; `test/app/` covers the engines |
 | `adf/` | The original disk images, issues 1–21 |
 | `tools/` | Prototype Python extractors (reference only) |
 | `research/` | Write-ups and reference decoders from the reverse-engineering of issues 1–4 |
 | `SPEC.md` | The format and viewer specification, with evidence tags |
+| `CHANGELOG.md` | What changed in each release |
 | `DEVIATIONS.md` | Every intentional difference from the originals, and why |
 | `PROPOSAL.md` | The original build proposal and decisions |
 
@@ -66,6 +68,8 @@ npm run preview   # serve dist/ locally
 ```
 
 `?issue=N` opens an issue directly (the address updates as you switch, and the last issue read is remembered); issues 9 and 10 also take `&disk=2` (and `&disk=3`). You can also drop your own Grapevine ADFs onto the page.
+
+A search box above the screen finds articles across issues 5–21 and opens a result at its page, with the match highlighted in that viewer's own way; `npm run build` also writes the search text (`dist/search/`, made from the disks). `?q=` reopens a search.
 
 The frame around the screen (`index.html`, `src/app/frame.ts`) has an issue rail grouped by era, an issue line with date, disks and viewer generation, the controls of the current viewer, About, mute and full screen, and two styles: Workbench 1.3 (blue and orange, Kickstart 1.3 Topaz) and Workbench 2 (grey, Kickstart 2 Topaz).
 

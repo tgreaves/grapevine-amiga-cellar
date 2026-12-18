@@ -6,6 +6,7 @@
  */
 import { decrunch, findFile, readAdf, type AdfImage } from '../core/index.js';
 import { loadViewer } from '../exe/viewer.js';
+import { markTerm } from '../search/highlight.js';
 import { composeEarlyScreen, earlyPaginate, earlyPicture, renderEarlyPage, type EarlyPicture } from '../render/earlypage.js';
 
 export interface EarlyConfig {
@@ -200,12 +201,14 @@ export class EarlyViewer {
   }
 
   private content(): { text: Uint8Array | null; starts: number[]; pics: number[] | null } {
-    const key = `${this.current}`;
+    const mark = this.mark?.n === this.current ? this.mark.term : '';
+    const key = `${this.current}/${mark}`;
     if (this.cache?.key === key) return this.cache;
     const [b, o] = this.record(this.current);
     let r: { key: string; text: Uint8Array | null; starts: number[]; pics: number[] | null };
     if (u16(b, o) === 0) {
-      const text = blob(b, o + 0x12, `article ${this.current}`);
+      let text = blob(b, o + 0x12, `article ${this.current}`);
+      if (mark) text = this.marked(text, mark);
       r = { key, text, starts: earlyPaginate(text), pics: null };
     } else {
       const pics = listOffsets(b, o).map((f) => o + f);
@@ -216,6 +219,19 @@ export class EarlyViewer {
   }
 
   private lastPage(): number { return this.content().starts.length - 1; }
+
+  /** Articles for the search corpus (SPEC 20): 1…max, without the index (0) or the private area of 6–7. */
+  corpusArticles(): { n: number; title: string; text: Uint8Array | null; pages: number }[] {
+    const out: { n: number; title: string; text: Uint8Array | null; pages: number }[] = [];
+    const last = this.pw ? this.max - 1 : this.max;
+    for (let n = 1; n <= last; n++) {
+      const [b, o] = this.record(n);
+      const title = latin1(this.title(n)).trim();
+      if (u16(b, o) === 0) out.push({ n, title, text: blob(b, o + 0x12, `article ${n}`), pages: 0 });
+      else out.push({ n, title, text: null, pages: listOffsets(b, o).length });
+    }
+    return out;
+  }
 
   private figure(k: number): EarlyPicture | null {
     const [b, o] = this.record(this.current);
@@ -299,6 +315,30 @@ export class EarlyViewer {
   }
 
   // ------------------------------------------------------------ actions
+
+  /** A search result (SPEC 20): article n at page `page`, the term in red (green on red text), then the ink it interrupted. */
+  private mark: { n: number; term: string } | null = null;
+  openAt(n: number, page: number, term: string): void {
+    this.mark = { n, term };
+    this.half = false;
+    this.selection = n;
+    this.load(n);
+    this.page = Math.max(0, Math.min(page, this.lastPage()));
+    this.hooks.redraw();
+  }
+
+  private marked(text: Uint8Array, term: string): Uint8Array {
+    // The ink at each position: 1 at every page start, then the last {1–7 (renderEarlyPage).
+    const ink = new Uint8Array(text.length);
+    const starts = new Set(earlyPaginate(text));
+    let c = 1;
+    for (let i = 0; i < text.length; i++) {
+      if (starts.has(i)) c = 1;
+      if (text[i] === 0x7b && i + 1 < text.length && text[i + 1]! >= 0x31 && text[i + 1]! <= 0x37) c = text[i + 1]! - 0x30;
+      ink[i] = c;
+    }
+    return markTerm(text, term, (at) => { const was = ink[at]!; return [was === 2 ? '{3' : '{2', `{${was}`]; });
+  }
 
   private load(n: number): void {
     if (n > 0 && n < this.max) this.resident = this.cfg.fileOf(n);
